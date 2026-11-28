@@ -12,24 +12,29 @@
 <body>
   <main class="shell">
     <header class="hero">
-      <div class="eyebrow">CSAI2601 • Section 101 • Classroom Launch</div>
-      <h1>UX Quest<br>พร้อมใช้ในชั้นเรียน</h1>
+      <div class="eyebrow">CSAI2601 • เทอม 2/2569 • Section 101 • Classroom Launch</div>
+      <h1>UX Quest (เทอม 2/2569)<br>พร้อมใช้ในชั้นเรียน Section 101</h1>
       <p>ใช้หน้านี้เป็นจุดเริ่มสำหรับคาบเรียน: นักศึกษาเข้าทาง Student Route เพียงลิงก์เดียว ส่วน Teacher Preview ใช้ตรวจแต่ละด่านโดยไม่ส่งผลทดสอบเข้า Classroom Receiver</p>
-      <div class="notice"><b>กติกาการใช้งาน:</b> แจกเฉพาะ Student Route ให้ผู้เรียน ส่วน Teacher Preview เป็นโหมดทดสอบในเครื่องของอาจารย์เท่านั้น และไม่แทนที่การเก็บผลจริงในชั้นเรียน</div>
+      <div class="notice"><b>กติกาการใช้งาน:</b> แจกเฉพาะ Student Route ให้ผู้เรียน สำหรับเครื่องคอมพิวเตอร์แล็บที่ใช้ร่วมกัน แนะนำให้ใช้ลิงก์ "ล้างเครื่อง/เริ่มใหม่ (Lab PC)" เพื่อล้างแคชและผลของกลุ่มเก่า</div>
     </header>
 
     <section class="grid">
       <article class="card">
-        <div class="eyebrow">Student Route</div>
+        <div class="eyebrow">Student Route • เทอม 2/2569</div>
         <h2>เริ่ม W1 • UX Detective</h2>
-        <p>เส้นทางจริงของผู้เรียน Section 101: กรอกข้อมูล → เล่น W1 → ผ่าน 2★ จึงปลดล็อก W2 ตามลำดับ</p>
+        <p>เส้นทางจริงของผู้เรียน Section 101: กรอกข้อมูล → เล่น W1 → ส่ง Studio + Reflection เพื่อปลดล็อก W2 ตามลำดับ</p>
         <div class="steps">
-          <div class="step"><span class="badge">1</span><div><b>เปิด Mission Control</b><span>ระบบกำหนด Section 101 ให้อัตโนมัติในโหมดชั้นเรียน</span></div></div>
+          <div class="step"><span class="badge">1</span><div><b>เปิด Mission Control</b><span>ระบบกำหนด Section 101 และเทอม 2/2569 ให้อัตโนมัติในโหมดชั้นเรียน</span></div></div>
           <div class="step"><span class="badge">2</span><div><b>ให้ผู้เรียนเริ่ม W1 ด้วยตนเอง</b><span>อ่านหลักฐาน เลือก diagnosis และตอบ Reason Check ไม่ใช่ท่องเฉลย</span></div></div>
-          <div class="step"><span class="badge">3</span><div><b>ใช้ผลลัพธ์เป็นหลักฐานการเรียนรู้</b><span>ผลหน้าผู้เรียนบอกเฉพาะสถานะการส่งคำขอ ส่วนการยืนยันจริงตรวจจาก Teacher Dashboard ที่กำหนดสิทธิ์ไว้</span></div></div>
+          <div class="step"><span class="badge">3</span><div><b>ใช้ผลลัพธ์เป็นหลักฐานการเรียนรู้</b><span>ระบบดึงและบันทึกความก้าวหน้าแบบ 3/3 ผ่าน Google Sheet เมื่ออาจารย์เปิดระบบรับผล</span></div></div>
         </div>
-        <div class="actions"><a id="studentStart" class="btn btn--primary" href="./index.html?classroom=1&section=101">เปิด Student Route →</a><button id="copyStudent" class="btn btn--ghost" type="button">คัดลอกลิงก์ผู้เรียน</button></div>
+        <div class="actions">
+          <a id="studentStart" class="btn btn--primary" href="./csai2601-mission-control.html?classroom=1&section=101&term=2-2569">เปิด Student Route →</a>
+          <button id="copyStudent" class="btn btn--ghost" type="button">คัดลอกลิงก์ผู้เรียน</button>
+          <button id="copyFresh" class="btn btn--gold" type="button" title="ใช้สำหรับเครื่องแล็บที่เคยมีนักศึกษากลุ่มอื่นใช้">คัดลอกลิงก์เครื่องแล็บ (ล้างแคชเก่า)</button>
+        </div>
         <div id="studentLink" class="linkbox" aria-live="polite"></div>
+        <div id="freshLink" class="linkbox" style="margin-top:8px;font-size:.78rem;color:#ffd166;display:none;"></div>
       </article>
 
       <aside class="card">
@@ -51,13 +56,24 @@
   </main>
   <script>
     (function(){
-      var student = new URL('./index.html?classroom=1&section=101', location.href).href;
+      var student = new URL('./csai2601-mission-control.html?classroom=1&section=101&term=2-2569', location.href).href;
+      var fresh = new URL('./csai2601-mission-control.html?classroom=1&section=101&term=2-2569&fresh=1', location.href).href;
       document.getElementById('studentStart').href = student;
-      document.getElementById('studentLink').textContent = student;
+      document.getElementById('studentLink').textContent = 'ลิงก์ปกติ: ' + student;
+      var freshEl = document.getElementById('freshLink');
+      freshEl.textContent = 'ลิงก์เครื่องแล็บ (fresh=1): ' + fresh;
+      freshEl.style.display = 'block';
+
       document.getElementById('copyStudent').addEventListener('click', async function(){
         try { await navigator.clipboard.writeText(student); this.textContent = 'คัดลอกแล้ว ✓'; }
         catch (error) { this.textContent = 'คัดลอกไม่สำเร็จ'; }
         var button = this; setTimeout(function(){ button.textContent = 'คัดลอกลิงก์ผู้เรียน'; }, 1800);
+      });
+
+      document.getElementById('copyFresh').addEventListener('click', async function(){
+        try { await navigator.clipboard.writeText(fresh); this.textContent = 'คัดลอกลิงก์แล็บแล้ว ✓'; }
+        catch (error) { this.textContent = 'คัดลอกไม่สำเร็จ'; }
+        var button = this; setTimeout(function(){ button.textContent = 'คัดลอกลิงก์เครื่องแล็บ (ล้างแคชเก่า)'; }, 1800);
       });
     })();
   </script>

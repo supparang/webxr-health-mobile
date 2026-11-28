@@ -1,6 +1,7 @@
-/* UX Quest • Learner Identity v1
+/* UX Quest • Learner Identity v1.3 (เทอม 2/2569 • Section 101)
    Stores the minimum classroom profile locally: student ID, name, and section.
-   It does not contact any server by itself.
+   Supports full purge, URL parameter precedence, section change auto-reset,
+   and section pre-locking for Section 101 classroom mode.
 */
 (() => {
   'use strict';
@@ -10,10 +11,10 @@
   const config = () => window.UXQ_CLASSROOM_CONFIG || {};
 
   function safeGet(area, key){
-    try { return area.getItem(key); } catch (error) { return null; }
+    try { return area.getItem(key); } catch (_) { return null; }
   }
   function safeSet(area, key, value){
-    try { area.setItem(key, value); return true; } catch (error) { return false; }
+    try { area.setItem(key, value); return true; } catch (_) { return false; }
   }
   function readRaw(){
     return safeGet(window.localStorage, KEY)
@@ -42,21 +43,32 @@
   }
   function clean(input){
     const value = input && typeof input === 'object' ? input : {};
+    const defaultSec = cleanToken(config().defaultSection || '101', 80);
     return {
       studentId: cleanToken(value.studentId || '', 80),
       studentName: String(value.studentName || '').trim().slice(0, 120),
-      section: cleanToken(value.section || config().defaultSection || '', 80),
+      section: cleanToken(value.section || defaultSec, 80),
       updatedAt: value.updatedAt || null
     };
   }
   function get(){
     let stored = {};
-    try { stored = JSON.parse(readRaw()) || {}; } catch (error) { stored = {}; }
+    try { stored = JSON.parse(readRaw()) || {}; } catch (_) { stored = {}; }
     const fromUrl = urlIdentity();
+    const defaultSec = cleanToken(config().defaultSection || '101', 80);
+
+    // Section change guard: If student arrives with a specific section in URL (e.g. 101)
+    // and stored profile had a different section (e.g. from Term 1 or another group),
+    // purge the old profile so they start completely clean in Section 101!
+    if (fromUrl.section && stored.section && fromUrl.section !== stored.section) {
+      clear();
+      stored = {};
+    }
+
     return clean({
-      studentId: stored.studentId || fromUrl.studentId,
-      studentName: stored.studentName || fromUrl.studentName,
-      section: stored.section || fromUrl.section,
+      studentId: fromUrl.studentId || stored.studentId,
+      studentName: fromUrl.studentName || stored.studentName,
+      section: fromUrl.section || stored.section || defaultSec,
       updatedAt: stored.updatedAt || null
     });
   }
@@ -75,9 +87,30 @@
     return next;
   }
   function clear(){
-    try { window.localStorage.removeItem(KEY); } catch (error) {}
-    try { window.sessionStorage.removeItem(KEY); } catch (error) {}
+    try { window.localStorage.removeItem(KEY); } catch (_) {}
+    try { window.sessionStorage.removeItem(KEY); } catch (_) {}
     memory.delete(KEY);
+    window.dispatchEvent(new CustomEvent('uxq-profile-updated', { detail: clean({}) }));
+  }
+  function purge(){
+    clear();
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('uxq.') || k.startsWith('csai2601.uxq.') || k.startsWith('uxq_'))) keys.push(k);
+      }
+      keys.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+    } catch (_) {}
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && (k.startsWith('uxq.') || k.startsWith('csai2601.uxq.') || k.startsWith('uxq_'))) keys.push(k);
+      }
+      keys.forEach(k => { try { sessionStorage.removeItem(k); } catch (_) {} });
+    } catch (_) {}
+    memory.clear();
     window.dispatchEvent(new CustomEvent('uxq-profile-updated', { detail: clean({}) }));
   }
   function esc(value){
@@ -103,8 +136,12 @@
   }
   function open(options){
     ensureStyle();
-    const opt = Object.assign({ allowGuest: Boolean(config().allowGuestPractice), title: 'ตั้งค่าข้อมูลผู้เรียน' }, options || {});
+    const cfg = config();
+    const opt = Object.assign({ allowGuest: Boolean(cfg.allowGuestPractice), title: 'ตั้งค่าข้อมูลผู้เรียน (เทอม 2/2569)' }, options || {});
     const previous = get();
+    const targetSection = previous.section || cleanToken(cfg.defaultSection || '101', 80);
+    const isLocked = cfg.classroomMode === 'required' || new URLSearchParams(location.search).has('classroom');
+
     return new Promise((resolve) => {
       const layer = document.createElement('div');
       layer.className = 'uxq-profile-layer';
@@ -113,12 +150,12 @@
       layer.innerHTML = `
         <section class="uxq-profile-dialog" aria-labelledby="uxqProfileTitle">
           <h2 id="uxqProfileTitle">${esc(opt.title)}</h2>
-          <p>ใช้เพื่อบันทึกผลการเรียนเฉพาะในชั้นเรียน ข้อมูลนี้เก็บในเบราว์เซอร์ก่อน และจะส่งเมื่อผู้สอนเปิดระบบรับผลแล้วเท่านั้น</p>
+          <p>ใช้เพื่อบันทึกผลการเรียนในชั้นเรียน CSAI2601 เทอม 2/2569 ข้อมูลนี้จะส่งเข้า Google Sheet เมื่ออาจารย์เปิดระบบรับผล</p>
           <form id="uxqProfileForm" novalidate>
             <div class="uxq-profile-fields">
-              <label>รหัสนักศึกษา<input id="uxqProfileId" autocomplete="off" inputmode="numeric" maxlength="80" required></label>
-              <label>ชื่อ–นามสกุล<input id="uxqProfileName" autocomplete="name" maxlength="120" required></label>
-              <label>กลุ่ม / Section<input id="uxqProfileSection" autocomplete="off" maxlength="80" required></label>
+              <label>รหัสนักศึกษา<input id="uxqProfileId" autocomplete="off" inputmode="numeric" maxlength="80" placeholder="เช่น 66010001" required></label>
+              <label>ชื่อ–นามสกุล<input id="uxqProfileName" autocomplete="name" maxlength="120" placeholder="เช่น สมชาย ใจดี" required></label>
+              <label>กลุ่ม / Section (เทอม 2/2569)<input id="uxqProfileSection" autocomplete="off" maxlength="80" value="${esc(targetSection)}" ${isLocked ? 'readonly' : ''} style="${isLocked ? 'background:#081c3c;opacity:.92;cursor:not-allowed;' : ''}" required></label>
             </div>
             <div id="uxqProfileError" class="uxq-profile-error" aria-live="polite"></div>
             <div class="uxq-profile-actions">
@@ -135,7 +172,7 @@
       const errorEl = layer.querySelector('#uxqProfileError');
       idEl.value = previous.studentId;
       nameEl.value = previous.studentName;
-      sectionEl.value = previous.section || config().defaultSection || '';
+      sectionEl.value = targetSection;
       window.setTimeout(() => (idEl.value ? nameEl : idEl).focus(), 0);
       function close(value){ layer.remove(); resolve(value); }
       layer.querySelector('#uxqProfileForm').addEventListener('submit', (event) => {
@@ -158,7 +195,7 @@
   }
   function profileLabel(profile){
     const p = clean(profile);
-    return isComplete(p) ? `${p.studentName} • ${p.section}` : 'ยังไม่ได้ระบุผู้เรียน';
+    return isComplete(p) ? `${p.studentName} • ${p.studentId} • Section ${p.section}` : 'ยังไม่ได้ระบุผู้เรียน';
   }
   function mountHubProfile(){
     ensureStyle();
@@ -183,5 +220,5 @@
   }
   document.addEventListener('DOMContentLoaded', mountHubProfile);
 
-  window.UXQIdentity = Object.freeze({ KEY, get, save, clear, isComplete, open, ensureForMission, profileLabel });
+  window.UXQIdentity = Object.freeze({ KEY, get, save, clear, purge, isComplete, open, ensureForMission, profileLabel });
 })();

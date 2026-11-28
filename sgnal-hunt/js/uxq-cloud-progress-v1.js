@@ -73,8 +73,44 @@
     const api = identity();
     const p = api?.get?.() || {};
     return api?.isComplete?.(p)
-      ? `${p.studentName} • ${p.studentId} • Section ${p.section}`
-      : 'ยังไม่ได้ระบุผู้เรียน (กรุณาระบุรหัสนักศึกษา ชื่อ และ Section)';
+      ? `${p.studentName} • รหัส ${p.studentId} • Section ${p.section || '101'}`
+      : 'ยังไม่ได้ระบุผู้เรียน (กรุณาระบุรหัสนักศึกษาและชื่อเพื่อเข้าเรียน Section 101)';
+  }
+
+  function mount() {
+    ensureStyle();
+    if (document.getElementById(PROFILE_ROW_ID)) return;
+    const topbar = document.querySelector('.hub-topbar');
+    if (!topbar) return;
+    const row = document.createElement('div');
+    row.id = PROFILE_ROW_ID;
+    row.className = 'uxq-cloud-profile';
+    row.innerHTML = `<div class="uxq-cloud-profile__info"><b>LEARNER PROFILE (เทอม 2/2569 • SECTION 101)</b><small id="uxqCloudProfileText"></small></div><button type="button" id="uxqEditProfileBtn">แก้ไข Profile</button><button type="button" id="uxqRestoreProgressBtn">ดึงความคืบหน้าจาก Sheet</button><button type="button" id="uxqLogoutLearnerBtn" style="border-color:rgba(255,160,180,.45);background:rgba(255,90,120,.16);color:#ffe3e9">ออกจากระบบ (สลับเครื่อง)</button>`;
+    topbar.insertAdjacentElement('afterend', row);
+    row.querySelector('#uxqEditProfileBtn').addEventListener('click', async () => {
+      const updated = await identity()?.open?.({ title: 'แก้ไขข้อมูลผู้เรียน (เทอม 2/2569)', allowGuest: false });
+      if (updated && identity()?.isComplete?.(updated)) {
+        window.UXQMissionSheetSnapshot = null;
+        try { store()?.resetQuest?.(); } catch (_) {}
+        renderProfile();
+        restore({ force: true }).catch(() => {});
+      }
+    });
+    row.querySelector('#uxqRestoreProgressBtn').addEventListener('click', () => {
+      restore({ force: true }).catch(() => {});
+    });
+    row.querySelector('#uxqLogoutLearnerBtn')?.addEventListener('click', () => {
+      if (confirm('ต้องการออกจากระบบบนเครื่องนี้หรือไม่?\n(ข้อมูลผู้เรียนบนเบราว์เซอร์เครื่องนี้จะถูกล้าง เพื่อให้นักศึกษาคนใหม่เข้าใช้งานได้อย่างปลอดภัย)')) {
+        identity()?.purge?.();
+        window.UXQMissionSheetSnapshot = null;
+        window.UXQStudioProgress = null;
+        window.UXQCombinedCourseProgress = null;
+        try { store()?.resetQuest?.(); } catch (_) {}
+        renderProfile();
+        renderProfileRequiredState();
+      }
+    });
+    renderProfile();
   }
 
   function setBusy(busy) {
@@ -356,30 +392,6 @@
     if (el) el.textContent = profileText();
   }
 
-  function mount() {
-    ensureStyle();
-    if (document.getElementById(PROFILE_ROW_ID)) return;
-    const topbar = document.querySelector('.hub-topbar');
-    if (!topbar) return;
-    const row = document.createElement('div');
-    row.id = PROFILE_ROW_ID;
-    row.className = 'uxq-cloud-profile';
-    row.innerHTML = `<div class="uxq-cloud-profile__info"><b>LEARNER SHEET PROFILE</b><small id="uxqCloudProfileText"></small></div><button type="button" id="uxqEditProfileBtn">แก้ไข Profile</button><button type="button" id="uxqRestoreProgressBtn">ดึงความคืบหน้าจาก Sheet</button>`;
-    topbar.insertAdjacentElement('afterend', row);
-    row.querySelector('#uxqEditProfileBtn').addEventListener('click', async () => {
-      const updated = await identity()?.open?.({ title: 'แก้ไขข้อมูลผู้เรียน', allowGuest: false });
-      if (updated && identity()?.isComplete?.(updated)) {
-        window.UXQMissionSheetSnapshot = null;
-        try { store()?.resetQuest?.(); } catch (_) {}
-        renderProfile();
-        restore({ force: true }).catch(() => {});
-      }
-    });
-    row.querySelector('#uxqRestoreProgressBtn').addEventListener('click', () => {
-      restore({ force: true }).catch(() => {});
-    });
-    renderProfile();
-  }
 
   async function boot() {
     if (booted) return;
