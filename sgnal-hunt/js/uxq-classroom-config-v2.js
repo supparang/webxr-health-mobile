@@ -13,6 +13,34 @@
   const activeTerm = rawTerm || '2/2569';
   const customCourseId = String(query.get('courseId') || '').trim();
 
+  /* Official Section 101 Student Roster (Term 2/2569) */
+  const section101Roster = Object.freeze([
+    { id: '6811500542', name: 'นายรณชัย ตู้โภค' },
+    { id: '6811501326', name: 'นายกานต์กวิน สมนาม' },
+    { id: '6811503355', name: 'นางสาวณัฐธยาน์ จุ่นสำราญ' },
+    { id: '6811503751', name: 'นายดิฐวัต คำประเสริฐ' },
+    { id: '6811503769', name: 'นายอนรรฆ ใจฟู' },
+    { id: '6811504460', name: 'นายสุวพิชญ์ บรรจง' },
+    { id: '6811505848', name: 'นายสรวิชญ์ สร้อยทอง' },
+    { id: '6811507679', name: 'นางสาวดลญชนก สุขทั่วญาติ' },
+    { id: '6811507935', name: 'นายปัณณวัฒน์ ไชยวรรัตน์' },
+    { id: '6811509436', name: 'นายเวทพิสิฐ วงศ์ทิพย์สถาน' },
+    { id: '6811510186', name: 'นายสถาพร บุญชู' },
+    { id: '6811511408', name: 'นายพีรพล บุญส่ง' },
+    { id: '6811511424', name: 'นายณัฐรัตน์ เศรษฐี' },
+    { id: '6811511465', name: 'นายปัณณธร สงหลำ' },
+    { id: '6811511473', name: 'นายปัณณวัฒน์ วรรณสา' },
+    { id: '6811512109', name: 'นายศิณะ ม่วงเกตุ' },
+    { id: '6811512117', name: 'นายโดมทอง เพิ่มทองคำ' },
+    { id: '6811512125', name: 'นายภูริภัทร์ ยศวิมล' },
+    { id: '6811512414', name: 'นางสาวญาศินันท์ ทรัพย์สมาน' },
+    { id: '6811512653', name: 'นายบุญญฤทธิ์ แสงธนู' },
+    { id: '6811512927', name: 'นายอกนิษฐ์ นิลดำ' },
+    { id: '6811513297', name: 'นายมูฮัมมัดซาฟีรีน ขันสู้การ' },
+    { id: '6811513669', name: 'นางสาวเนตรชนก ลำธาร' }
+  ]);
+  window.UXQ_SECTION_101_ROSTER = section101Roster;
+
   /* Latest verified deployment: receiver v4 + uxq_student_progress JSONP */
   const receiverUrl = 'https://script.google.com/macros/s/AKfycbzw1_j4b98wxVWuUlEwFKl_jlZkprDjESt5cHIEdgT4lrT2xbt8bj0vWTu6VpTziBlepQ/exec';
   const defaults = {
@@ -27,9 +55,10 @@
     defaultSection: activeSection,
     classroomMode: classroomMode ? 'required' : 'practice',
     classroomSection: activeSection,
+    roster: section101Roster,
     allowGuestPractice: !classroomMode,
     maxQueuedAttempts: 12,
-    version: '20261128-csai2601-v6.9-term2-2569-sec101'
+    version: '20261128-csai2601-v7.0-term2-2569-sec101-roster'
   };
 
   const existing = (window.UXQ_CLASSROOM_CONFIG && typeof window.UXQ_CLASSROOM_CONFIG === 'object') ? window.UXQ_CLASSROOM_CONFIG : {};

@@ -18,16 +18,29 @@
     .actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
     .student{display:inline-flex;align-items:center;padding:12px 16px;border-radius:12px;background:#6ee7ff;color:#06172f;font-weight:900;text-decoration:none;border:none;cursor:pointer}
     .btn-fresh{display:inline-flex;align-items:center;padding:12px 16px;border-radius:12px;background:#ffd166;color:#181000;font-weight:900;text-decoration:none;border:none;cursor:pointer}
-    .btn-ghost{display:inline-flex;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(110,231,255,.14);color:#6ee7ff;border:1px solid rgba(110,231,255,.45);font-weight:900;cursor:pointer}
+    .btn-ghost{display:inline-flex;align-items:center;padding:10px 14px;border-radius:12px;background:rgba(110,231,255,.14);color:#6ee7ff;border:1px solid rgba(110,231,255,.45);font-weight:800;cursor:pointer}
+    .btn-sm{padding:5px 9px;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;border:1px solid rgba(110,231,255,.4);background:rgba(110,231,255,.15);color:#eaffff;text-decoration:none}
+    .btn-sm:hover{background:rgba(110,231,255,.3)}
     .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
     .links a{display:flex;justify-content:space-between;gap:8px;padding:11px 12px;border:1px solid #315a88;border-radius:11px;color:#eaffff;text-decoration:none;background:#0a1a35}
     .links a.boss{border-color:#8269c8;background:#221c4a}
     .links small{color:#bbcae7}
     .foot{font-size:.84rem;color:#b8c9e6;margin-top:14px;overflow-wrap:anywhere}
-    @media(max-width:760px){.grid{grid-template-columns:1fr}.links{grid-template-columns:1fr}}
+    .roster-card{margin-top:20px;border:1px solid #2c537f;border-radius:18px;padding:22px;background:linear-gradient(145deg,#132e59,#0b1934)}
+    .roster-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+    .roster-search{display:flex;gap:8px;align-items:center;width:100%;max-width:380px}
+    .roster-search input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(110,231,255,.3);background:#07142b;color:#fff;font:inherit}
+    .roster-table-wrap{overflow-x:auto;margin-top:14px;border:1px solid rgba(175,207,255,.18);border-radius:12px}
+    .roster-table{width:100%;border-collapse:collapse;font-size:.88rem;white-space:nowrap}
+    .roster-table th,.roster-table td{padding:10px 14px;text-align:left;border-bottom:1px solid rgba(175,207,255,.12)}
+    .roster-table th{background:rgba(10,26,53,.85);color:#6ee7ff;font-size:.78rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+    .roster-table tr:hover td{background:rgba(110,231,255,.06)}
+    .toast{display:none;position:fixed;bottom:24px;right:24px;padding:12px 18px;border-radius:12px;background:#6ee7ff;color:#06172f;font-weight:900;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:9999}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}.links{grid-template-columns:1fr}.roster-header{flex-direction:column;align-items:stretch}}
   </style>
 </head>
 <body>
+  <div id="toast" class="toast"></div>
   <main class="wrap">
     <header class="hero">
       <div class="tag">CSAI2601 • เทอม 2/2569 • SECTION 101 • FULL CAMPAIGN</div>
@@ -74,7 +87,41 @@
         <p class="foot"><b>Acceptance:</b> Case integrity → Mission flow → Result integrity → Studio/Transfer → Handoff</p>
       </aside>
     </section>
+
+    <!-- Section 101 Official Roster Management -->
+    <section class="roster-card">
+      <div class="tag">OFFICIAL ROSTER • SECTION 101 (23 คน)</div>
+      <h2>รายชื่อนักศึกษา & ลิงก์ตรงประจำตัวผู้เรียน</h2>
+      <p>ส่งลิงก์ตรงรายคนผ่าน LINE / LMS เพื่อให้ระบบล็อกอินรหัสและชื่อให้อัตโนมัติ หรือคัดลอกรายชื่อทั้งหมดไปวางใน Google Sheet <code>UXQuest_Roster</code></p>
+      
+      <div class="roster-header">
+        <div class="actions" style="margin:0;">
+          <button class="btn-ghost" id="copyTsv" type="button">คัดลอก TSV วางใน Google Sheet (UXQuest_Roster)</button>
+          <button class="btn-ghost" id="copyList" type="button">คัดลอกข้อความสรุปส่งใน LINE กลุ่ม</button>
+        </div>
+        <div class="roster-search">
+          <input type="search" id="rosterSearch" placeholder="🔍 ค้นหารหัส หรือชื่อนักศึกษา..." autocomplete="off">
+        </div>
+      </div>
+
+      <div class="roster-table-wrap">
+        <table class="roster-table">
+          <thead>
+            <tr>
+              <th style="width:48px;">ลำดับ</th>
+              <th>รหัสนักศึกษา</th>
+              <th>ชื่อ–นามสกุล</th>
+              <th>กลุ่ม / Section</th>
+              <th>การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="rosterBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
+  <script src="./js/uxq-classroom-config-v2.js"></script>
   <script>
     (function(){
       var u = new URL('./csai2601-mission-control.html?classroom=1&section=101&term=2-2569', location.href).href;
@@ -83,16 +130,128 @@
       document.getElementById('studentUrl').textContent = 'ลิงก์ปกติ: ' + u;
       document.getElementById('freshUrl').textContent = 'ลิงก์เครื่องแล็บ: ' + f;
 
+      function showToast(msg) {
+        var t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        setTimeout(function(){ t.style.display = 'none'; }, 2200);
+      }
+
       document.getElementById('copyStudent').addEventListener('click', async function(){
-        try { await navigator.clipboard.writeText(u); this.textContent = 'คัดลอกแล้ว ✓'; }
-        catch (e) { this.textContent = 'คัดลอกไม่สำเร็จ'; }
-        var btn = this; setTimeout(function(){ btn.textContent = 'คัดลอกลิงก์ปกติ'; }, 1800);
+        try { await navigator.clipboard.writeText(u); showToast('คัดลอกลิงก์ปกติแล้ว ✓'); }
+        catch (e) { showToast('คัดลอกไม่สำเร็จ'); }
       });
 
       document.getElementById('copyFresh').addEventListener('click', async function(){
-        try { await navigator.clipboard.writeText(f); this.textContent = 'คัดลอกแล้ว ✓'; }
-        catch (e) { this.textContent = 'คัดลอกไม่สำเร็จ'; }
-        var btn = this; setTimeout(function(){ btn.textContent = 'คัดลอกลิงก์แล็บ (ล้างแคช)'; }, 1800);
+        try { await navigator.clipboard.writeText(f); showToast('คัดลอกลิงก์แล็บ (ล้างแคช) แล้ว ✓'); }
+        catch (e) { showToast('คัดลอกไม่สำเร็จ'); }
+      });
+
+      var roster = window.UXQ_SECTION_101_ROSTER || [
+        { id: '6811500542', name: 'นายรณชัย ตู้โภค' },
+        { id: '6811501326', name: 'นายกานต์กวิน สมนาม' },
+        { id: '6811503355', name: 'นางสาวณัฐธยาน์ จุ่นสำราญ' },
+        { id: '6811503751', name: 'นายดิฐวัต คำประเสริฐ' },
+        { id: '6811503769', name: 'นายอนรรฆ ใจฟู' },
+        { id: '6811504460', name: 'นายสุวพิชญ์ บรรจง' },
+        { id: '6811505848', name: 'นายสรวิชญ์ สร้อยทอง' },
+        { id: '6811507679', name: 'นางสาวดลญชนก สุขทั่วญาติ' },
+        { id: '6811507935', name: 'นายปัณณวัฒน์ ไชยวรรัตน์' },
+        { id: '6811509436', name: 'นายเวทพิสิฐ วงศ์ทิพย์สถาน' },
+        { id: '6811510186', name: 'นายสถาพร บุญชู' },
+        { id: '6811511408', name: 'นายพีรพล บุญส่ง' },
+        { id: '6811511424', name: 'นายณัฐรัตน์ เศรษฐี' },
+        { id: '6811511465', name: 'นายปัณณธร สงหลำ' },
+        { id: '6811511473', name: 'นายปัณณวัฒน์ วรรณสา' },
+        { id: '6811512109', name: 'นายศิณะ ม่วงเกตุ' },
+        { id: '6811512117', name: 'นายโดมทอง เพิ่มทองคำ' },
+        { id: '6811512125', name: 'นายภูริภัทร์ ยศวิมล' },
+        { id: '6811512414', name: 'นางสาวญาศินันท์ ทรัพย์สมาน' },
+        { id: '6811512653', name: 'นายบุญญฤทธิ์ แสงธนู' },
+        { id: '6811512927', name: 'นายอกนิษฐ์ นิลดำ' },
+        { id: '6811513297', name: 'นายมูฮัมมัดซาฟีรีน ขันสู้การ' },
+        { id: '6811513669', name: 'นางสาวเนตรชนก ลำธาร' }
+      ];
+
+      function buildDirectUrl(item) {
+        var base = new URL('./csai2601-mission-control.html', location.href);
+        base.searchParams.set('classroom', '1');
+        base.searchParams.set('section', '101');
+        base.searchParams.set('term', '2-2569');
+        base.searchParams.set('studentId', item.id);
+        base.searchParams.set('studentName', item.name);
+        return base.href;
+      }
+
+      function renderTable(filter) {
+        var tbody = document.getElementById('rosterBody');
+        tbody.innerHTML = '';
+        var q = String(filter || '').toLowerCase().trim();
+        var count = 0;
+        roster.forEach(function(item, idx) {
+          if (q && item.id.indexOf(q) < 0 && item.name.toLowerCase().indexOf(q) < 0) return;
+          count++;
+          var direct = buildDirectUrl(item);
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>' + (idx + 1) + '</td>' +
+            '<td><strong style="color:#7be8ff;letter-spacing:0.04em;">' + item.id + '</strong></td>' +
+            '<td>' + item.name + '</td>' +
+            '<td>Section 101</td>' +
+            '<td>' +
+              '<button type="button" class="btn-sm btn-copy-direct" data-url="' + direct + '">คัดลอกลิงก์ส่วนตัว</button> ' +
+              '<a href="' + direct + '" target="_blank" class="btn-sm" style="margin-left:4px;">เปิด →</a>' +
+            '</td>';
+          tbody.appendChild(tr);
+        });
+        if (count === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#9eb5dd;padding:20px;">ไม่พบนักศึกษาที่ตรงกับคำค้น</td></tr>';
+        }
+      }
+
+      renderTable();
+
+      document.getElementById('rosterSearch').addEventListener('input', function(e){
+        renderTable(e.target.value);
+      });
+
+      document.getElementById('rosterBody').addEventListener('click', async function(e){
+        var btn = e.target.closest('.btn-copy-direct');
+        if (!btn) return;
+        var directUrl = btn.getAttribute('data-url');
+        try {
+          await navigator.clipboard.writeText(directUrl);
+          showToast('คัดลอกลิงก์ส่วนตัวเรียบร้อย ✓');
+        } catch (_) {
+          showToast('คัดลอกไม่สำเร็จ');
+        }
+      });
+
+      // Copy TSV for Google Sheets UXQuest_Roster
+      document.getElementById('copyTsv').addEventListener('click', async function(){
+        var tsv = 'studentId\tstudentName\tsection\n' + roster.map(function(r){
+          return r.id + '\t' + r.name + '\t101';
+        }).join('\n');
+        try {
+          await navigator.clipboard.writeText(tsv);
+          showToast('คัดลอก TSV 23 คน สำหรับวางในชีตแล้ว ✓');
+        } catch (_) {
+          showToast('คัดลอกไม่สำเร็จ');
+        }
+      });
+
+      // Copy formatted list for LINE / LMS
+      document.getElementById('copyList').addEventListener('click', async function(){
+        var text = '📌 CSAI2601 UX Quest (เทอม 2/2569 • Section 101)\nลิงก์เข้าสู่ Mission Control ประจำตัวนักศึกษา:\n\n' +
+          roster.map(function(r, i){
+            return (i + 1) + '. ' + r.name + ' (' + r.id + ')\n' + buildDirectUrl(r);
+          }).join('\n\n') +
+          '\n\n*หมายเหตุ: เมื่อเปิดลิงก์ ระบบจะล็อกอินและบันทึกความก้าวหน้าให้อัตโนมัติ';
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('คัดลอกข้อความสำหรับ LINE/LMS เรียบร้อย ✓');
+        } catch (_) {
+          showToast('คัดลอกไม่สำเร็จ');
+        }
       });
     })();
   </script>

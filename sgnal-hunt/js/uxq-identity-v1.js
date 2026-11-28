@@ -130,7 +130,7 @@
       .uxq-profile-row b{font-size:11px;color:#edf3ff}.uxq-profile-row small{font-size:10px;color:#aebcdf;line-height:1.42}.uxq-profile-row button{min-height:32px;border:1px solid rgba(139,184,255,.45);border-radius:9px;background:rgba(99,130,255,.17);color:#eef4ff;cursor:pointer;font:inherit;font-size:11px;font-weight:800}
       .uxq-profile-layer{position:fixed;z-index:9999;inset:0;display:grid;place-items:center;padding:18px;background:rgba(2,8,22,.76);backdrop-filter:blur(6px)}
       .uxq-profile-dialog{width:min(520px,100%);padding:22px;border:1px solid rgba(173,210,255,.32);border-radius:20px;background:linear-gradient(150deg,#182c58,#0d1937);color:#f4f7ff;box-shadow:0 28px 70px rgba(0,0,0,.48)}
-      .uxq-profile-dialog h2{margin:0;font-size:clamp(1.35rem,3vw,1.9rem);letter-spacing:-.03em}.uxq-profile-dialog p{margin:9px 0 0;color:#c3d0ef;line-height:1.58;font-size:.92rem}.uxq-profile-fields{display:grid;gap:11px;margin-top:18px}.uxq-profile-fields label{display:grid;gap:6px;color:#d9e5ff;font-size:.82rem;font-weight:800}.uxq-profile-fields input{width:100%;min-height:42px;border:1px solid rgba(194,216,255,.28);border-radius:11px;background:#07142f;color:#f5f8ff;padding:10px 11px;font:inherit}.uxq-profile-fields input:focus{outline:3px solid rgba(110,231,255,.3);border-color:#7be8ff}.uxq-profile-error{min-height:18px;margin:12px 0 0;color:#ffb4c1;font-size:.82rem}.uxq-profile-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}.uxq-profile-actions button{border:0;border-radius:11px;padding:11px 13px;font:inherit;font-weight:900;cursor:pointer}.uxq-profile-save{background:#73e7ff;color:#042033}.uxq-profile-guest{background:transparent;color:#e8efff;border:1px solid rgba(209,225,255,.32)!important}.uxq-profile-cancel{background:transparent;color:#aebedf}
+      .uxq-profile-dialog h2{margin:0;font-size:clamp(1.35rem,3vw,1.9rem);letter-spacing:-.03em}.uxq-profile-dialog p{margin:9px 0 0;color:#c3d0ef;line-height:1.58;font-size:.92rem}.uxq-profile-fields{display:grid;gap:11px;margin-top:18px}.uxq-profile-fields label{display:grid;gap:6px;color:#d9e5ff;font-size:.82rem;font-weight:800}.uxq-profile-fields input{width:100%;min-height:42px;border:1px solid rgba(194,216,255,.28);border-radius:11px;background:#07142f;color:#f5f8ff;padding:10px 11px;font:inherit}.uxq-profile-fields input:focus{outline:3px solid rgba(110,231,255,.3);border-color:#7be8ff}.uxq-profile-hint{min-height:16px;margin:8px 0 0;font-size:.82rem;font-weight:700}.uxq-profile-error{min-height:18px;margin:8px 0 0;color:#ffb4c1;font-size:.82rem}.uxq-profile-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px}.uxq-profile-actions button{border:0;border-radius:11px;padding:11px 13px;font:inherit;font-weight:900;cursor:pointer}.uxq-profile-save{background:#73e7ff;color:#042033}.uxq-profile-guest{background:transparent;color:#e8efff;border:1px solid rgba(209,225,255,.32)!important}.uxq-profile-cancel{background:transparent;color:#aebedf}
     `;
     document.head.appendChild(style);
   }
@@ -141,6 +141,7 @@
     const previous = get();
     const targetSection = previous.section || cleanToken(cfg.defaultSection || '101', 80);
     const isLocked = cfg.classroomMode === 'required' || new URLSearchParams(location.search).has('classroom');
+    const roster = (cfg && Array.isArray(cfg.roster) && cfg.roster.length) ? cfg.roster : (window.UXQ_SECTION_101_ROSTER || []);
 
     return new Promise((resolve) => {
       const layer = document.createElement('div');
@@ -153,10 +154,23 @@
           <p>ใช้เพื่อบันทึกผลการเรียนในชั้นเรียน CSAI2601 เทอม 2/2569 ข้อมูลนี้จะส่งเข้า Google Sheet เมื่ออาจารย์เปิดระบบรับผล</p>
           <form id="uxqProfileForm" novalidate>
             <div class="uxq-profile-fields">
-              <label>รหัสนักศึกษา<input id="uxqProfileId" autocomplete="off" inputmode="numeric" maxlength="80" placeholder="เช่น 66010001" required></label>
-              <label>ชื่อ–นามสกุล<input id="uxqProfileName" autocomplete="name" maxlength="120" placeholder="เช่น สมชาย ใจดี" required></label>
-              <label>กลุ่ม / Section (เทอม 2/2569)<input id="uxqProfileSection" autocomplete="off" maxlength="80" value="${esc(targetSection)}" ${isLocked ? 'readonly' : ''} style="${isLocked ? 'background:#081c3c;opacity:.92;cursor:not-allowed;' : ''}" required></label>
+              <label>รหัสนักศึกษา (เลือกจากรายชื่อหรือพิมพ์)
+                <input id="uxqProfileId" list="uxqRosterIds" autocomplete="off" inputmode="numeric" maxlength="80" placeholder="เช่น 6811500542" required>
+                <datalist id="uxqRosterIds">
+                  ${roster.map(r => `<option value="${esc(r.id)}">${esc(r.id)} — ${esc(r.name)}</option>`).join('')}
+                </datalist>
+              </label>
+              <label>ชื่อ–นามสกุล (เลือกจากรายชื่อหรือพิมพ์)
+                <input id="uxqProfileName" list="uxqRosterNames" autocomplete="name" maxlength="120" placeholder="เช่น นายรณชัย ตู้โภค" required>
+                <datalist id="uxqRosterNames">
+                  ${roster.map(r => `<option value="${esc(r.name)}">${esc(r.name)} (${esc(r.id)})</option>`).join('')}
+                </datalist>
+              </label>
+              <label>กลุ่ม / Section (เทอม 2/2569)
+                <input id="uxqProfileSection" autocomplete="off" maxlength="80" value="${esc(targetSection)}" ${isLocked ? 'readonly' : ''} style="${isLocked ? 'background:#081c3c;opacity:.92;cursor:not-allowed;' : ''}" required>
+              </label>
             </div>
+            <div id="uxqProfileHint" class="uxq-profile-hint" aria-live="polite"></div>
             <div id="uxqProfileError" class="uxq-profile-error" aria-live="polite"></div>
             <div class="uxq-profile-actions">
               <button class="uxq-profile-save" type="submit">บันทึกและเริ่มภารกิจ</button>
@@ -169,10 +183,43 @@
       const idEl = layer.querySelector('#uxqProfileId');
       const nameEl = layer.querySelector('#uxqProfileName');
       const sectionEl = layer.querySelector('#uxqProfileSection');
+      const hintEl = layer.querySelector('#uxqProfileHint');
       const errorEl = layer.querySelector('#uxqProfileError');
       idEl.value = previous.studentId;
       nameEl.value = previous.studentName;
       sectionEl.value = targetSection;
+
+      function syncFromId() {
+        const q = cleanToken(idEl.value, 80);
+        const match = roster.find(r => r.id === q);
+        if (match) {
+          if (!nameEl.value || nameEl.value !== match.name) nameEl.value = match.name;
+          hintEl.textContent = '✓ บัญชีรายชื่อ Sec 101: ' + match.name;
+          hintEl.style.color = '#7be8ff';
+          errorEl.textContent = '';
+        } else {
+          hintEl.textContent = '';
+        }
+      }
+
+      function syncFromName() {
+        const norm = String(nameEl.value || '').trim().replace(/\s+/g, '');
+        if (!norm) return;
+        const match = roster.find(r => r.name.replace(/\s+/g, '') === norm);
+        if (match) {
+          if (!idEl.value || idEl.value !== match.id) idEl.value = match.id;
+          hintEl.textContent = '✓ บัญชีรายชื่อ Sec 101: ' + match.name + ' (' + match.id + ')';
+          hintEl.style.color = '#7be8ff';
+          errorEl.textContent = '';
+        }
+      }
+
+      idEl.addEventListener('input', syncFromId);
+      idEl.addEventListener('change', syncFromId);
+      nameEl.addEventListener('input', syncFromName);
+      nameEl.addEventListener('change', syncFromName);
+      if (idEl.value) syncFromId();
+
       window.setTimeout(() => (idEl.value ? nameEl : idEl).focus(), 0);
       function close(value){ layer.remove(); resolve(value); }
       layer.querySelector('#uxqProfileForm').addEventListener('submit', (event) => {
