@@ -426,15 +426,177 @@
       background: var(--surface);
       border: 2px solid var(--brand);
       border-radius: var(--radius);
-      max-width: 540px;
+      max-width: 600px;
       width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
       padding: var(--space-6);
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    /* Progress Bar & Completion Banner */
+    .course-progress-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-4) var(--space-6);
+      margin-bottom: var(--space-4);
+      box-shadow: var(--shadow);
+    }
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--brand), var(--success));
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+    .completion-banner {
+      display: none;
+      background: var(--success-bg);
+      border: 2px solid var(--success);
+      border-radius: var(--radius);
+      padding: var(--space-4) var(--space-6);
+      margin-bottom: var(--space-4);
+      color: #0F401A;
+    }
+
+    /* Step bar clickable state */
+    .step-item.clickable {
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+    .step-item.clickable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(5, 99, 193, 0.14);
+    }
+
+    /* Rubric Hint & Draft Badge */
+    .rubric-hint {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--warning-bg);
+      border: 1px solid #F59E0B;
+      color: var(--warning);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .rubric-hint.complete {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .draft-badge {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .kbd-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--space-4);
+    }
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn-sm {
+      font-size: 12.5px;
+      padding: 6px 10px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+    .summary-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .summary-card .label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .summary-card .value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--brand);
+      margin-top: 2px;
+    }
+    .detail-pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin: 6px 0 12px;
+    }
+    .stage-card:focus-visible {
+      outline: 3px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .guide-list {
+      margin: 8px 0 16px;
+      padding-left: 20px;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    .guide-list li { margin-bottom: 6px; }
+    .sync-status {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      margin-top: 10px;
+      display: none;
     }
 
     @media (max-width: 680px) {
       .step-bar { grid-template-columns: 1fr; }
       .app-shell { padding: var(--space-3); }
+      .app-header, .module-block { padding: var(--space-4); }
+      .app-title { font-size: 20px; }
+      .player-input-group { width: 100%; }
+      .player-input-group .input-field { flex: 1; min-width: 140px; }
+    }
+
+    @media print {
+      body { background: #FFFFFF; }
+      .nav-tabs, .player-bar button, .toolbar-actions, .status-banner, .modal-overlay, #view-map, #view-stage, #view-cloud {
+        display: none !important;
+      }
+      #view-rubric { display: block !important; }
+      .app-header, .module-block {
+        box-shadow: none;
+        border: 1px solid #CCC;
+        break-inside: avoid;
+      }
     }
   </style>
 </head>
@@ -458,7 +620,7 @@
     <div class="player-bar">
       <div class="player-input-group">
         <label for="player-name"><strong>👤 ผู้เรียน:</strong></label>
-        <input type="text" id="player-name" class="input-field" placeholder="กรอกรหัสนักศึกษา / ชื่อ">
+        <input type="text" id="player-name" class="input-field" placeholder="กรอกรหัสนักศึกษา / ชื่อ" oninput="savePlayerNameLocal()">
         <button class="btn btn-primary" onclick="loadFromCloud()">☁️ โหลดเซฟ</button>
         <button class="btn btn-secondary" onclick="openResetModal()">🔄 รีเซ็ต</button>
       </div>
@@ -470,10 +632,20 @@
     </div>
   </header>
 
-  <div id="status-banner" class="status-banner"></div>
+  <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
 
   <!-- VIEW 1: MAP SCREEN -->
   <main id="view-map">
+    <div id="completion-banner" class="completion-banner"></div>
+    <div class="course-progress-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13.5px; font-weight: 700;">
+        <span>📈 ความคืบหน้าตลอดหลักสูตร CSAI 4603 (15 Weeks + 4 Bosses)</span>
+        <span id="ui-progress-pct" style="color: var(--brand);">0% (0 / 19 ด่าน)</span>
+      </div>
+      <div class="progress-track">
+        <div id="ui-progress-fill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+    </div>
     <div id="modules-container"></div>
   </main>
 
@@ -489,21 +661,22 @@
       </div>
 
       <div class="step-bar">
-        <div class="step-item active" id="step-ind-1">เฟส 1: แบบทดสอบ 10 ข้อ (ตัวเลือกสมดุล)</div>
-        <div class="step-item" id="step-ind-2">เฟส 2: ภารกิจฝึกปฏิบัติ (Practical Lab)</div>
-        <div class="step-item" id="step-ind-3">เฟส 3: สะท้อนคิด (Reflection) &amp; ตรวจ Rubric</div>
+        <div class="step-item active" id="step-ind-1" onclick="handleStepClick(1)">เฟส 1: แบบทดสอบ 10 ข้อ (ตัวเลือกสมดุล)</div>
+        <div class="step-item" id="step-ind-2" onclick="handleStepClick(2)">เฟส 2: ภารกิจฝึกปฏิบัติ (Practical Lab)</div>
+        <div class="step-item" id="step-ind-3" onclick="handleStepClick(3)">เฟส 3: สะท้อนคิด (Reflection) &amp; ตรวจ Rubric</div>
       </div>
 
       <!-- PHASE 1: 10 QUESTIONS -->
       <div id="phase-1-quiz">
-        <canvas id="battleCanvas" width="900" height="200"></canvas>
+        <canvas id="battleCanvas" width="900" height="210"></canvas>
 
         <div class="rubric-box">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
             <strong id="q-progress-text" style="color: var(--brand);">คำถามข้อที่ 1 / 10</strong>
             <span style="font-size: 13px; font-weight: 700;">
               คะแนนข้อสอบรอบนี้: <strong id="quiz-live-score" style="color: var(--success);">0</strong> คะแนน |
-              ตอบถูกแล้ว: <strong id="quiz-correct-count">0</strong>/10 ข้อ
+              ตอบถูกครั้งแรก: <strong id="quiz-firsttry-count">0</strong>/10 |
+              ผ่านแล้ว: <strong id="quiz-correct-count">0</strong>/10 ข้อ
             </span>
           </div>
 
@@ -511,7 +684,8 @@
           <div id="q-choices"></div>
           <div id="q-feedback" style="display: none; padding: 12px; border-radius: 8px; margin-top: 10px; font-size: 13.5px;"></div>
 
-          <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px;">
+            <span class="kbd-hint">⌨️ คีย์ลัด: กด 1–4 เลือกคำตอบ, กด Enter ไปข้อถัดไป</span>
             <button class="btn btn-primary" id="btn-next-q" style="display: none;" onclick="nextQuestion()">ข้อถัดไป ➔</button>
           </div>
         </div>
@@ -520,12 +694,15 @@
       <!-- PHASE 2: PRACTICAL LAB WITH RUBRIC CHECKER -->
       <div id="phase-2-lab" style="display: none;">
         <div class="rubric-box">
-          <h3 style="color: var(--brand); margin-bottom: 6px;">🛠️ ภารกิจฝึกปฏิบัติประจำด่าน (Practical Lab)</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <h3 style="color: var(--brand); margin-bottom: 6px;">🛠️ ภารกิจฝึกปฏิบัติประจำด่าน (Practical Lab)</h3>
+            <span id="lab-draft-status" class="draft-badge"></span>
+          </div>
           <p id="lab-prompt-text" style="background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-top: 0;"></p>
 
           <div style="margin-bottom: 12px;">
             <div style="font-size: 13px; font-weight: 700; margin-bottom: 4px;">
-              🎯 คำสำคัญและแนวคิดบังคับตามเกณฑ์ Rubric ของด่านนี้ (ระบบตรวจจับอัตโนมัติขณะพิมพ์):
+              🎯 คำสำคัญและแนวคิดบังคับตามเกณฑ์ Rubric ของด่านนี้ (ตรวจจับจากช่อง Practical Lab แบบเรียลไทม์):
             </div>
             <div id="lab-kw-chips"></div>
           </div>
@@ -533,7 +710,7 @@
           <label for="lab-textarea" style="font-weight: 700; display: block; margin-bottom: 6px;">
             บันทึกผลการปฏิบัติการ / การตั้งค่า / การออกแบบสถาปัตยกรรมของคุณ:
           </label>
-          <textarea id="lab-textarea" class="textarea-field" rows="5" oninput="liveEvaluateRubric()" placeholder="พิมพ์รายละเอียดการปฏิบัติการ โดยระบุแนวคิดและคำสำคัญทางเทคนิค/กฎหมายให้ครบถ้วน..."></textarea>
+          <textarea id="lab-textarea" class="textarea-field" rows="6" oninput="onDraftInput()" placeholder="พิมพ์รายละเอียดการปฏิบัติการ โดยระบุแนวคิดและคำสำคัญทางเทคนิค/กฎหมายให้ครบถ้วน..."></textarea>
 
           <div id="lab-live-eval" style="margin-top: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px;"></div>
 
@@ -546,23 +723,33 @@
       <!-- PHASE 3: REFLECTION WITH RUBRIC CHECKER & FINAL SUBMISSION -->
       <div id="phase-3-reflection" style="display: none;">
         <div class="rubric-box">
-          <h3 style="color: var(--brand); margin-bottom: 6px;">💭 บันทึกสะท้อนคิดประจำด่าน (Weekly / Boss Reflection)</h3>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <h3 style="color: var(--brand); margin-bottom: 6px;">💭 บันทึกสะท้อนคิดประจำด่าน (Weekly / Boss Reflection)</h3>
+            <span id="ref-draft-status" class="draft-badge"></span>
+          </div>
           <p id="ref-prompt-text" style="background: var(--surface); padding: 12px; border-radius: 8px; border: 1px solid var(--border); margin-top: 0;"></p>
 
+          <div style="margin-bottom: 10px;">
+            <div style="font-size: 13px; font-weight: 700; margin-bottom: 4px;">
+              🧭 คำสำคัญประจำด่านที่เชื่อมโยงในบันทึกสะท้อนคิด (ตรวจแยกอิสระจากช่อง Lab):
+            </div>
+            <div id="ref-kw-chips"></div>
+          </div>
+
           <div style="margin-bottom: 12px; font-size: 13px; color: var(--muted);">
-            <strong>เกณฑ์ Analytic Rubric สำหรับตรวจ Reflection:</strong> ประเมินจาก (1) ความลึกซึ้งในการเชื่อมโยงหลักวิชาการ/จริยธรรม และ (2) แนวทางการนำไปประยุกต์ใช้จริงในวิชาชีพ + คำสำคัญประจำด่าน
+            <strong>เกณฑ์ Analytic Rubric สำหรับตรวจ Reflection:</strong> ประเมินจาก (1) ความยาวและความลึกซึ้งในการวิเคราะห์เชื่อมโยงหลักวิชาการ/จริยธรรม/กฎหมาย และ (2) คำสำคัญประจำด่านกับคำเชื่อมโยงเชิงวิชาชีพในช่อง Reflection นี้โดยตรง
           </div>
 
           <label for="ref-textarea" style="font-weight: 700; display: block; margin-bottom: 6px;">
             บันทึกการสะท้อนคิดและการนำไปใช้ในวิชาชีพของคุณ:
           </label>
-          <textarea id="ref-textarea" class="textarea-field" rows="5" oninput="liveEvaluateRubric()" placeholder="เขียนสะท้อนคิดเชื่อมโยงหลักการในบทเรียนเข้ากับการตัดสินใจทางวิชาชีพ..."></textarea>
+          <textarea id="ref-textarea" class="textarea-field" rows="6" oninput="onDraftInput()" placeholder="เขียนสะท้อนคิดเชื่อมโยงหลักการในบทเรียนเข้ากับการตัดสินใจทางวิชาชีพ..."></textarea>
 
           <div id="ref-live-eval" style="margin-top: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px;"></div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px;">
             <button class="btn btn-secondary" onclick="backToLabPhase()">⬅ กลับไปแก้ไข Lab</button>
-            <button class="btn btn-primary" onclick="finalizeStageSubmission()">🏆 ตรวจให้คะแนนตาม Rubric &amp; ปลดล็อกด่านถัดไป!</button>
+            <button class="btn btn-primary" id="btn-finalize-stage" onclick="finalizeStageSubmission()">🏆 ตรวจให้คะแนนตาม Rubric &amp; ปลดล็อกด่านถัดไป!</button>
           </div>
         </div>
       </div>
@@ -572,17 +759,29 @@
   <!-- VIEW 3: RUBRIC MATRIX & SUBMISSION LOGS -->
   <section id="view-rubric" style="display: none;">
     <div class="module-block">
-      <h2 class="module-title">📊 ประวัติการส่งงานและผลตรวจตามเกณฑ์ Rubric ของผู้เรียน</h2>
-      <p style="font-size: 14px; color: var(--muted);">
-        แสดงคะแนนแยกตามองค์ประกอบ: คะแนนแบบทดสอบ 10 ข้อ + คะแนนปฏิบัติการ (Practical Lab Rubric) + คะแนนสะท้อนคิด (Reflection Rubric)
-      </p>
+      <div class="toolbar-row">
+        <div>
+          <h2 class="module-title" style="margin-bottom: 4px;">📊 ประวัติการส่งงานและผลตรวจตามเกณฑ์ Rubric ของผู้เรียน</h2>
+          <p style="font-size: 14px; color: var(--muted); margin: 0;">
+            แสดงคะแนนแยกตามองค์ประกอบ: คะแนนแบบทดสอบ 10 ข้อ + คะแนนปฏิบัติการ (Practical Lab Rubric) + คะแนนสะท้อนคิด (Reflection Rubric)
+          </p>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-primary btn-sm" onclick="exportSubmissionsCSV()">📥 ส่งออก CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportSaveJSON()">📦 สำรองไฟล์เซฟ (JSON)</button>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-json-input').click()">📤 นำเข้าเซฟ (JSON)</button>
+          <input type="file" id="import-json-input" accept=".json,application/json" style="display: none;" onchange="importSaveJSON(event)">
+          <button class="btn btn-secondary btn-sm" onclick="printReport()">🖨️ พิมพ์รายงาน</button>
+        </div>
+      </div>
+      <div class="summary-grid" id="rubric-summary-grid"></div>
       <div class="table-wrap" id="submissions-table-wrap"></div>
     </div>
 
     <div class="module-block">
       <h2 class="module-title">📋 ตารางเกณฑ์การให้คะแนน (Analytic Scoring Rubric 4 ระดับ)</h2>
       <p style="font-size: 14px; color: var(--muted);">
-        สัดส่วนคะแนนรวมทั้งรายวิชา 5,000 คะแนน: ด่านสัปดาห์ปกติ (Week 1–15) ด่านละ 200 คะแนน (Quiz 100 + Lab 60 + Reflection 40) และด่าน Boss สรุปส่วนเนื้อหา (Boss 1–4) ด่านละ 500 คะแนน (Quiz 250 + Lab 150 + Reflection 100)
+        สัดส่วนคะแนนรวมทั้งรายวิชา 5,000 คะแนน: ด่านสัปดาห์ปกติ (Week 1–15) ด่านละ 200 คะแนน (Quiz 100 + Lab 60 + Reflection 40) และด่าน Boss สรุปส่วนเนื้อหา (Boss 1–4) ด่านละ 500 คะแนน (Quiz 250 + Lab 150 + Reflection 100) • ระบบตรวจ Lab และ Reflection แยกอิสระต่อกัน
       </p>
       <div class="table-wrap">
         <table class="data-table">
@@ -598,18 +797,26 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>1. ภารกิจฝึกปฏิบัติ (Practical Lab)</strong><br>ความถูกต้องเชิงวิศวกรรม กฎหมาย มาตรฐาน และความครบถ้วนของคำสำคัญ</td>
-              <td>Week: <strong>60</strong> คะแนน<br>Boss: <strong>150</strong> คะแนน</td>
-              <td>ระบุมาตรการทางเทคนิคและข้อกฎหมายครบถ้วน มีคำสำคัญประจำด่านตั้งแต่ 3 คำขึ้นไป และอธิบายขั้นตอนชัดเจน (≥ 90 ตัวอักษร)</td>
-              <td>ระบุแนวทางปฏิบัติถูกต้อง มีคำสำคัญประจำด่านอย่างน้อย 2 คำ และอธิบายชัดเจน (≥ 60 ตัวอักษร)</td>
-              <td>ระบุแนวทางได้บางส่วน มีคำสำคัญอย่างน้อย 1 คำ หรืออธิบายสั้นเกินไป (≥ 30 ตัวอักษร)</td>
-              <td>ระบุไม่ตรงประเด็นหรือขาดคำสำคัญหลักของด่านนั้น</td>
+              <td><strong>1. แบบทดสอบ 10 ข้อ (Quiz)</strong><br>ความแม่นยำในการวิเคราะห์หลักการและแนวปฏิบัติประจำด่าน</td>
+              <td>Week: <strong>100</strong> คะแนน<br>Boss: <strong>250</strong> คะแนน</td>
+              <td>ตอบถูกในครั้งแรกของข้อนั้น (ได้ 100% ของคะแนนข้อ: 10 / 25 คะแนน)</td>
+              <td>ตอบถูกในครั้งที่ 2 หลังทบทวน (ได้ 60% ของคะแนนข้อ: 6 / 15 คะแนน)</td>
+              <td>ตอบถูกในครั้งที่ 3 (ได้ 30% ของคะแนนข้อ: 3 / 8 คะแนน)</td>
+              <td>ตอบถูกในครั้งสุดท้าย (0 คะแนน แต่ได้เรียนรู้เฉลยเพื่อไปต่อ)</td>
             </tr>
             <tr>
-              <td><strong>2. บันทึกสะท้อนคิด (Reflection)</strong><br>การคิดเชิงวิพากษ์ จริยธรรม และการประยุกต์ใช้ในวิชาชีพ</td>
+              <td><strong>2. ภารกิจฝึกปฏิบัติ (Practical Lab)</strong><br>ความถูกต้องเชิงวิศวกรรม กฎหมาย มาตรฐาน และความครบถ้วนของคำสำคัญ</td>
+              <td>Week: <strong>60</strong> คะแนน<br>Boss: <strong>150</strong> คะแนน</td>
+              <td>ระบุมาตรการทางเทคนิคและข้อกฎหมายครบถ้วน มีคำสำคัญประจำด่านในช่อง Lab ตั้งแต่ 3 คำขึ้นไป และอธิบายชัดเจน (≥ 90 ตัวอักษร)</td>
+              <td>ระบุแนวทางปฏิบัติถูกต้อง มีคำสำคัญประจำด่านในช่อง Lab อย่างน้อย 2 คำ และอธิบายชัดเจน (≥ 60 ตัวอักษร)</td>
+              <td>ระบุแนวทางได้บางส่วน มีคำสำคัญอย่างน้อย 1 คำ และอธิบายพอสังเขป (≥ 30 ตัวอักษร)</td>
+              <td>ระบุไม่ตรงประเด็น ขาดคำสำคัญหลัก หรือข้อความสั้นกว่าเกณฑ์</td>
+            </tr>
+            <tr>
+              <td><strong>3. บันทึกสะท้อนคิด (Reflection)</strong><br>การคิดเชิงวิพากษ์ จริยธรรม และการประยุกต์ใช้ในวิชาชีพ</td>
               <td>Week: <strong>40</strong> คะแนน<br>Boss: <strong>100</strong> คะแนน</td>
-              <td>วิเคราะห์เชื่อมโยงหลักจริยธรรม/กฎหมายกับการตัดสินใจในวิชาชีพอย่างลึกซึ้ง มีคำสำคัญ/แนวคิดหลักครบ (≥ 80 ตัวอักษร)</td>
-              <td>สรุปเหตุผลเชิงจริยธรรมและแนวทางนำไปใช้ได้ชัดเจน มีแนวคิดหลักของบทเรียน (≥ 50 ตัวอักษร)</td>
+              <td>วิเคราะห์เชื่อมโยงหลักจริยธรรม/กฎหมายกับการตัดสินใจในวิชาชีพ (≥ 80 ตัวอักษร) พร้อมคำสำคัญประจำด่าน ≥ 2 คำ หรือคำสำคัญ ≥ 1 คำ + คำเชื่อมโยงเชิงวิชาชีพ ≥ 2 คำ</td>
+              <td>สรุปเหตุผลเชิงจริยธรรมและแนวทางนำไปใช้ได้ชัดเจน (≥ 50 ตัวอักษร) พร้อมคำสำคัญประจำด่านหรือคำเชื่อมโยงเชิงวิชาชีพ ≥ 1 คำ</td>
               <td>สรุปเนื้อหาทั่วไปโดยยังขาดการเชื่อมโยงเชิงลึก (≥ 25 ตัวอักษร)</td>
               <td>เขียนสั้นมากและไม่แสดงการสะท้อนคิดเชิงวิชาชีพ</td>
             </tr>
@@ -624,9 +831,9 @@
         <table class="data-table" id="checklist-table">
           <thead>
             <tr>
-              <th>ลำดับด่าน</th>
+              <th>ลำดับ</th>
               <th>รหัสด่าน &amp; ชื่อด่าน</th>
-              <th>ภารกิจปฏิบัติการ (Practical Lab)</th>
+              <th>ภารกิจปฏิบัติการ (Practical Lab) &amp; คำถามสะท้อนคิด</th>
               <th>คำสำคัญบังคับสำหรับตรวจ Rubric (Keywords)</th>
             </tr>
           </thead>
@@ -641,114 +848,40 @@
     <div class="module-block">
       <h2 class="module-title">☁️ ตั้งค่าเชื่อมต่อ Google Sheets &amp; โค้ดตรวจให้คะแนนตาม Rubric อัตโนมัติ (`Code.gs`)</h2>
       <p style="font-size: 14px; color: var(--muted);">
-        เมื่อผู้เรียนกดส่งงาน ตัวเกมจะประเมินคะแนนตามเกณฑ์ Rubric ทั้งฝั่ง Frontend และส่งข้อมูล (คะแนน Quiz 10 ข้อ, คะแนน Lab, คะแนน Reflection, ระดับ Rubric Level 1–4, และคำสำคัญที่ตรวจพบ) ไปบันทึกลงใน Google Sheets พร้อมฟังก์ชัน <code>evaluateSubmissionWithRubric</code> ในฝั่ง Apps Script
+        เมื่อผู้เรียนกดส่งงาน ตัวเกมจะประเมินคะแนนตามเกณฑ์ Rubric ทั้งฝั่ง Frontend และส่งข้อมูล (คะแนน Quiz 10 ข้อ, คะแนน Lab, คะแนน Reflection, ระดับ Rubric Level 1–4, และคำสำคัญที่ตรวจพบ) ไปบันทึกลงใน Google Sheets พร้อมรองรับทั้ง <code>doPost</code> (บันทึก/ตรวจงาน) และ <code>doGet</code> (โหลดเซฟคืนข้ามอุปกรณ์ &amp; ทดสอบการเชื่อมต่อ)
       </p>
 
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0;">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 8px;">
         <label for="gas-url"><strong>Web App URL:</strong></label>
-        <input type="url" id="gas-url" class="input-field" style="flex: 1; min-width: 260px;" placeholder="วาง URL ที่ได้จากการ Deploy Google Apps Script Web App">
-        <button class="btn btn-primary" onclick="saveGasUrlConfig()">บันทึก URL</button>
+        <input type="url" id="gas-url" class="input-field" style="flex: 1; min-width: 260px;" placeholder="วาง URL ที่ได้จากการ Deploy Google Apps Script Web App (https://script.google.com/macros/s/.../exec)">
+        <button class="btn btn-primary" onclick="saveGasUrlConfig()">💾 บันทึก URL</button>
+        <button class="btn btn-secondary" onclick="testGasConnection()">🔌 ทดสอบการเชื่อมต่อ</button>
       </div>
+      <div id="gas-sync-status" class="sync-status"></div>
 
-      <h3 style="font-size: 16px; margin-top: 20px;">โค้ด `Code.gs` ฉบับสมบูรณ์ (รวมฟังก์ชันตรวจ Rubric อัตโนมัติลงแผ่นงาน `Players` และ `Submissions`)</h3>
-      <pre class="code-block">// ไฟล์ Code.gs สำหรับ Google Apps Script (CSAI 4603 Auto-Rubric Grader)
-const STAGE_KEYWORDS = {
-  "WEEK 1": ["dual-use", "สองทาง", "สังคม", "สิทธิมนุษยชน", "ควบคุม", "ความเสี่ยง", "ปลอดภัย"],
-  "WEEK 2": ["acm", "ieee", "license", "gpl", "mit", "whistleblow", "แจ้งเบาะแส", "สาธารณะ"],
-  "WEEK 3": ["iso", "27001", "nist", "govern", "ncsa", "pdpc", "etda", "cii", "ขอบเขต"],
-  "WEEK 4": ["unesco", "sdaia", "sense", "plan", "act", "sia", "alpha", "beta", "human"],
-  "BOSS 1": ["iso", "unesco", "social scoring", "unacceptable", "sdaia", "sense", "human", "กฎหมาย"],
-  "WEEK 5": ["uncitral", "functional", "neutrality", "signature", "pki", "sha-256", "timestamp", "log"],
-  "WEEK 6": ["place of business", "fair", "model theft", "extraction", "rate limit", "dark pattern", "dpa"],
-  "WEEK 7": ["มิชอบ", "ddos", "scope", "roe", "อนุญาต", "penetration", "disclosure"],
-  "WEEK 8": ["controller", "processor", "sensitive", "minimization", "privacy by design", "72", "pdpa"],
-  "BOSS 2": ["uncitral", "guardrail", "human", "dark pattern", "controller", "72", "gdpr", "pdpa"],
-  "WEEK 9": ["cia", "confidentiality", "integrity", "availability", "aes", "rsa", "sha-256", "salt", "argon2"],
-  "WEEK 10": ["mfa", "least privilege", "segregation", "rbac", "abac", "nist", "สิทธิ์"],
-  "WEEK 11": ["default deny", "stateful", "waf", "ngfw", "shadowing", "ids", "ips", "false positive"],
-  "WEEK 12": ["xfraud", "gnn", "rat", "ดูดเงิน", "accessibility", "tokenization", "pci", "hsm", "multi-sig"],
-  "BOSS 3": ["false positive", "availability", "waf", "rat", "liveness", "tokenization", "hsm", "xfraud"],
-  "WEEK 13": ["sle", "ale", "aro", "4t", "risk acceptance", "negligence", "sla", "availability", "credit"],
-  "WEEK 14": ["bcp", "drp", "rto", "rpo", "3-2-1", "immutable", "offline", "nist", "drift", "override"],
-  "WEEK 15": ["xai", "explainable", "black-box", "contest", "โต้แย้ง", "bias", "alignment", "agi", "human"],
-  "BOSS 4": ["ale", "rto", "rpo", "3-2-1", "offline", "pdpc", "ncsa", "xai", "override", "sla"]
-};
+      <h3 style="font-size: 15px; margin-top: 18px; margin-bottom: 6px; color: var(--brand);">📌 ขั้นตอนการติดตั้ง Google Sheets Backend (4 ขั้นตอน)</h3>
+      <ol class="guide-list">
+        <li>สร้าง Google Sheet ใหม่ แล้วไปที่เมนู <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
+        <li>กดปุ่ม <strong>"📋 คัดลอก Code.gs"</strong> ด้านล่าง นำไปวางทับโค้ดเดิมทั้งหมด แล้วกดบันทึก</li>
+        <li>กด <strong>Deploy → New deployment → Web app</strong> ตั้งค่า Execute as: <strong>Me</strong> และ Who has access: <strong>Anyone</strong></li>
+        <li>นำ Web App URL ที่ได้มาวางในช่องด้านบน กด <strong>บันทึก URL</strong> แล้วกด <strong>ทดสอบการเชื่อมต่อ</strong></li>
+      </ol>
 
-function evaluateSubmissionWithRubric(stageCode, isBoss, labText, refText) {
-  const kws = STAGE_KEYWORDS[stageCode] || [];
-  const combined = (String(labText) + " " + String(refText)).toLowerCase();
-  const matched = kws.filter(k =&gt; combined.indexOf(k.toLowerCase()) !== -1);
-
-  let labLevel = 1;
-  if (labText.length &gt;= 90 &amp;&amp; matched.length &gt;= 3) labLevel = 4;
-  else if (labText.length &gt;= 60 &amp;&amp; matched.length &gt;= 2) labLevel = 3;
-  else if (labText.length &gt;= 30 &amp;&amp; matched.length &gt;= 1) labLevel = 2;
-
-  let refLevel = 1;
-  if (refText.length &gt;= 80 &amp;&amp; matched.length &gt;= 2) refLevel = 4;
-  else if (refText.length &gt;= 50 &amp;&amp; matched.length &gt;= 1) refLevel = 3;
-  else if (refText.length &gt;= 25) refLevel = 2;
-
-  const labMax = isBoss ? 150 : 60;
-  const refMax = isBoss ? 100 : 40;
-  return {
-    labLevel: labLevel,
-    refLevel: refLevel,
-    labScore: Math.round(labMax * (labLevel / 4)),
-    refScore: Math.round(refMax * (refLevel / 4)),
-    matchedKeywords: matched.join(", ")
-  };
-}
-
-function doPost(e) {
-  try {
-    const data = JSON.parse(e.postData.contents);
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    let pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
-    let sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
-
-    if (sSheet.getLastRow() === 0) {
-      sSheet.appendRow([
-        "Timestamp", "PlayerName", "StageCode", "QuizScore",
-        "LabScore", "LabLevel", "RefScore", "RefLevel",
-        "TotalStageScore", "MatchedKeywords", "LabText", "ReflectionText"
-      ]);
-    }
-
-    const grade = evaluateSubmissionWithRubric(
-      data.stageCode, Boolean(data.isBoss), data.labOutput || "", data.reflectionText || ""
-    );
-
-    const quizScore = Number(data.quizScore || 0);
-    const totalStageScore = quizScore + grade.labScore + grade.refScore;
-
-    sSheet.appendRow([
-      new Date(), data.playerName, data.stageCode, quizScore,
-      grade.labScore, "Level " + grade.labLevel,
-      grade.refScore, "Level " + grade.refLevel,
-      totalStageScore, grade.matchedKeywords,
-      data.labOutput, data.reflectionText
-    ]);
-
-    pSheet.appendRow([new Date(), data.playerName, data.unlockedStage, data.totalScore, data.stageCode]);
-
-    return ContentService.createTextOutput(JSON.stringify({ status: "success", grade: grade }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}</pre>
+      <div class="toolbar-row" style="margin-top: 16px; margin-bottom: 8px;">
+        <h3 style="font-size: 16px; margin: 0;">โค้ด `Code.gs` ฉบับสมบูรณ์ (ซิงค์คำสำคัญตรงกับหน้าเว็บทั้ง 19 ด่าน + รองรับ <code>doGet</code> &amp; <code>doPost</code>)</h3>
+        <button class="btn btn-success btn-sm" onclick="copyCodeGs()">📋 คัดลอก Code.gs</button>
+      </div>
+      <pre class="code-block" id="code-gs-block"></pre>
     </div>
   </section>
 </div>
 
 <!-- Modal -->
-<div class="modal-overlay" id="app-modal">
-  <div class="modal-box">
+<div class="modal-overlay" id="app-modal" onclick="handleModalBackdropClick(event)">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h3 id="modal-title" style="color: var(--brand); margin-bottom: 8px;">แจ้งเตือน</h3>
     <div id="modal-body" style="font-size: 14px; color: var(--ink); margin-bottom: 18px; line-height: 1.6;"></div>
-    <div id="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+    <div id="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
       <button class="btn btn-primary" onclick="closeModal()">ตกลง</button>
     </div>
   </div>
@@ -1169,98 +1302,418 @@ const COURSE_MODULES = [
 const ALL_STAGES = [];
 COURSE_MODULES.forEach(m => m.stages.forEach(s => ALL_STAGES.push({ ...s, moduleId: m.moduleId, moduleTitle: m.moduleTitle })));
 
+const REFLECTION_DEPTH_KEYWORDS = [
+  "จริยธรรม", "กฎหมาย", "วิชาชีพ", "ความรับผิด", "รับผิดชอบ", "สมดุล", "สังคม",
+  "ป้องกัน", "ผลกระทบ", "ประยุกต์", "องค์กร", "มนุษย์", "สิทธิ", "ความเสี่ยง",
+  "โปร่งใส", "ยุติธรรม", "ปลอดภัย", "ethics", "legal", "governance", "risk",
+  "human", "responsibility", "accountability"
+];
+
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
+function hasMeaningfulText(str) {
+  const compact = String(str || "").replace(/\s+/g, "");
+  if (compact.length === 0) return false;
+  const uniqueChars = new Set(compact.split(""));
+  return uniqueChars.size >= Math.min(8, compact.length);
+}
+
 // ============================================================================
-// ฟังก์ชันสร้างข้อสอบ 10 ข้อต่อด่าน โดยให้ตัวเลือก ก, ข, ค, ง มีความยาวสมดุลกันทุกข้อ
-// และสุ่มสลับตำแหน่งตัวเลือกด้วย Fisher-Yates Shuffle ทุกครั้งที่เข้าเล่น
+// ฟังก์ชันสร้างข้อสอบ 10 ข้อต่อด่าน โดยใช้ตัวลวงจากประเด็นเพื่อนร่วมด่านที่มีความยาวใกล้เคียงกัน
+// ไม่มีคำใบ้เครื่องหมายคำพูด ไม่ใช้ประโยคซ้ำซาก และสุ่มลำดับด้วย Fisher-Yates Shuffle
 // ============================================================================
 function buildTenBalancedQuestions(stage) {
   return stage.topics.map((item, idx) => {
-    const distractors = [
-      `อนุญาตให้ข้ามขั้นตอนการตรวจสอบเรื่อง "${item.t}" ในสภาพแวดล้อมใช้งานจริงเพื่อลดภาระการประมวลผลของเซิร์ฟเวอร์และประหยัดงบประมาณในระยะสั้น`,
-      `มอบหมายให้สคริปต์หรืออัลกอริทึมจัดการเรื่อง "${item.t}" โดยอัตโนมัติทั้งหมดพร้อมตัดสิทธิ์การแทรกแซงและไม่ต้องจัดทำบันทึกหลักฐานให้มนุษย์ตรวจสอบ`,
-      `เก็บรักษาข้อมูลความเสี่ยงเกี่ยวกับ "${item.t}" ไว้ภายในทีมเทคนิคเฉพาะกิจโดยไม่ต้องกำหนดขอบเขตการควบคุมหรือแจ้งเตือนให้ผู้มีส่วนได้ส่วนเสียรับทราบ`
-    ];
+    const peersSorted = stage.topics
+      .filter((_, i) => i !== idx)
+      .sort((a, b) => Math.abs(a.c.length - item.c.length) - Math.abs(b.c.length - item.c.length));
 
-    const choicesPool = [
-      { text: item.c, isCorrect: true },
-      { text: distractors[0], isCorrect: false },
-      { text: distractors[1], isCorrect: false },
-      { text: distractors[2], isCorrect: false }
-    ];
+    const candidatePeers = peersSorted.slice(0, Math.min(5, peersSorted.length));
+    const chosenDistractors = shuffleArray(candidatePeers).slice(0, 3);
 
-    // สุ่มสลับตำแหน่งตัวเลือก (Fisher-Yates Shuffle)
-    for (let i = choicesPool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const temp = choicesPool[i];
-      choicesPool[i] = choicesPool[j];
-      choicesPool[j] = temp;
-    }
+    const choicesPool = shuffleArray([
+      { text: item.c, isCorrect: true, sourceTopic: item.t },
+      ...chosenDistractors.map(d => ({ text: d.c, isCorrect: false, sourceTopic: d.t }))
+    ]);
 
     return {
       qIndex: idx + 1,
-      questionText: `[ข้อที่ ${idx + 1}/10 • ${stage.code}] ในการวางมาตรการและกำกับดูแลระบบเกี่ยวกับ "${item.t}" แนวปฏิบัติในข้อใดถูกต้องตามหลักวิชาการและมาตรฐานในรายวิชา CSAI 4603 มากที่สุด?`,
+      topicTitle: item.t,
+      questionText: `[ข้อที่ ${idx + 1}/10 • ${stage.code}] แนวปฏิบัติหรือหลักการในข้อใดตรงกับเรื่อง "${item.t}" ตามเนื้อหารายวิชา CSAI 4603 มากที่สุด?`,
       choices: choicesPool,
-      explanation: `หลักการสำคัญของ "${item.t}" คือต้อง${item.c} เพื่อให้สอดคล้องทั้งมาตรฐานวิศวกรรมความมั่นคงปลอดภัย กฎหมาย และจริยธรรมวิชาชีพ`
+      explanation: `หลักการสำคัญของ "${item.t}" คือ: ${item.c}`
     };
   });
 }
 
 // ============================================================================
 // ฟังก์ชันตรวจให้คะแนน Practical Lab และ Reflection ตามเกณฑ์ Analytic Rubric 4 ระดับ
+// แยกตรวจคำสำคัญของช่อง Lab และช่อง Reflection อย่างเป็นอิสระต่อกัน
 // ============================================================================
 function evaluateStageRubric(stage, labText, refText) {
   const cleanLab = String(labText || "").trim();
   const cleanRef = String(refText || "").trim();
-  const combinedLower = (cleanLab + " " + cleanRef).toLowerCase();
+  const labLower = cleanLab.toLowerCase();
+  const refLower = cleanRef.toLowerCase();
 
-  const matchedKws = stage.rubricKeywords.filter(kw => combinedLower.indexOf(kw.toLowerCase()) !== -1);
+  const labMeaningful = hasMeaningfulText(cleanLab);
+  const refMeaningful = hasMeaningfulText(cleanRef);
 
-  // ประเมินระดับ Lab (Level 1 - 4)
-  let labLevel = 1;
-  if (cleanLab.length >= 90 && matchedKws.length >= 3) {
-    labLevel = 4;
-  } else if (cleanLab.length >= 60 && matchedKws.length >= 2) {
-    labLevel = 3;
-  } else if (cleanLab.length >= 30 && matchedKws.length >= 1) {
-    labLevel = 2;
+  const labMatchedKws = stage.rubricKeywords.filter(kw => labLower.indexOf(kw.toLowerCase()) !== -1);
+  const refStageKws = stage.rubricKeywords.filter(kw => refLower.indexOf(kw.toLowerCase()) !== -1);
+  const refDepthKws = REFLECTION_DEPTH_KEYWORDS.filter(kw => refLower.indexOf(kw.toLowerCase()) !== -1);
+
+  const allMatchedSet = new Set([...labMatchedKws, ...refStageKws]);
+  const matchedKws = stage.rubricKeywords.filter(kw => allMatchedSet.has(kw));
+
+  // ประเมินระดับ Lab (0 = ยังไม่กรอก, 1-4 = Analytic Rubric)
+  let labLevel = 0;
+  if (cleanLab.length > 0) {
+    labLevel = 1;
+    if (labMeaningful && cleanLab.length >= 90 && labMatchedKws.length >= 3) {
+      labLevel = 4;
+    } else if (labMeaningful && cleanLab.length >= 60 && labMatchedKws.length >= 2) {
+      labLevel = 3;
+    } else if (labMeaningful && cleanLab.length >= 30 && labMatchedKws.length >= 1) {
+      labLevel = 2;
+    }
   }
 
-  // ประเมินระดับ Reflection (Level 1 - 4)
-  let refLevel = 1;
-  if (cleanRef.length >= 80 && matchedKws.length >= 2) {
-    refLevel = 4;
-  } else if (cleanRef.length >= 50 && matchedKws.length >= 1) {
-    refLevel = 3;
-  } else if (cleanRef.length >= 25) {
-    refLevel = 2;
+  // ประเมินระดับ Reflection (0 = ยังไม่กรอก, 1-4 = Analytic Rubric)
+  let refLevel = 0;
+  if (cleanRef.length > 0) {
+    refLevel = 1;
+    if (refMeaningful && cleanRef.length >= 80 && (refStageKws.length >= 2 || (refStageKws.length >= 1 && refDepthKws.length >= 2))) {
+      refLevel = 4;
+    } else if (refMeaningful && cleanRef.length >= 50 && (refStageKws.length >= 1 || refDepthKws.length >= 1)) {
+      refLevel = 3;
+    } else if (refMeaningful && cleanRef.length >= 25) {
+      refLevel = 2;
+    }
   }
 
   const labMax = stage.isBoss ? 150 : 60;
   const refMax = stage.isBoss ? 100 : 40;
 
-  const labScore = Math.round(labMax * (labLevel / 4));
-  const refScore = Math.round(refMax * (refLevel / 4));
+  const labScore = labLevel === 0 ? 0 : Math.round(labMax * (labLevel / 4));
+  const refScore = refLevel === 0 ? 0 : Math.round(refMax * (refLevel / 4));
 
   const levelNames = {
     4: "ระดับ 4 (ดีเยี่ยม - 100%)",
     3: "ระดับ 3 (ดี - 75%)",
     2: "ระดับ 2 (พอใช้ - 50%)",
-    1: "ระดับ 1 (ต้องปรับปรุง - 25%)"
+    1: "ระดับ 1 (ต้องปรับปรุง - 25%)",
+    0: "ยังไม่ได้กรอกคำตอบ (0%)"
   };
+
+  // คำแนะนำเพื่อพัฒนาสู่ระดับถัดไป
+  let labHint = "✨ ยอดเยี่ยม! Practical Lab ผ่านเกณฑ์ระดับ 4 (100%) ครบถ้วนแล้ว";
+  if (labLevel === 0) {
+    labHint = "💡 เริ่มพิมพ์แนวทางปฏิบัติการ (อย่างน้อย 30 ตัวอักษร และระบุคำสำคัญอย่างน้อย 1 คำ เพื่อผ่านระดับ 2)";
+  } else if (!labMeaningful) {
+    labHint = "⚠️ กรุณาอธิบายเนื้อหาจริงแทนการพิมพ์ตัวอักษรซ้ำ";
+  } else if (labLevel < 4) {
+    const targetLen = labLevel === 1 ? 30 : (labLevel === 2 ? 60 : 90);
+    const targetKw = labLevel === 1 ? 1 : (labLevel === 2 ? 2 : 3);
+    const needLen = Math.max(0, targetLen - cleanLab.length);
+    const needKw = Math.max(0, targetKw - labMatchedKws.length);
+    const parts = [];
+    if (needLen > 0) parts.push(`เพิ่มคำอธิบายอีกอย่างน้อย ${needLen} ตัวอักษร`);
+    if (needKw > 0) parts.push(`ระบุคำสำคัญประจำด่านเพิ่มอีก ${needKw} คำ`);
+    labHint = `💡 เพื่อเลื่อนเป็นระดับ ${labLevel + 1}: ${parts.join(" และ ")}`;
+  }
+
+  let refHint = "✨ ยอดเยี่ยม! Reflection ผ่านเกณฑ์ระดับ 4 (100%) ครบถ้วนแล้ว";
+  if (refLevel === 0) {
+    refHint = "💡 เริ่มเขียนบันทึกสะท้อนคิด (อย่างน้อย 25 ตัวอักษร เพื่อผ่านระดับ 2)";
+  } else if (!refMeaningful) {
+    refHint = "⚠️ กรุณาเขียนการสะท้อนคิดจริงแทนการพิมพ์ตัวอักษรซ้ำ";
+  } else if (refLevel === 1) {
+    refHint = `💡 เพื่อเลื่อนเป็นระดับ 2: เพิ่มคำอธิบายอีกอย่างน้อย ${Math.max(0, 25 - cleanRef.length)} ตัวอักษร`;
+  } else if (refLevel === 2) {
+    const parts = [];
+    if (cleanRef.length < 50) parts.push(`เพิ่มความยาวอีก ${50 - cleanRef.length} ตัวอักษร`);
+    if (refStageKws.length < 1 && refDepthKws.length < 1) parts.push("เชื่อมโยงคำสำคัญประจำด่านหรือคำเชิงจริยธรรม/กฎหมายอย่างน้อย 1 คำ");
+    refHint = `💡 เพื่อเลื่อนเป็นระดับ 3: ${parts.join(" และ ")}`;
+  } else if (refLevel === 3) {
+    const parts = [];
+    if (cleanRef.length < 80) parts.push(`เพิ่มความยาวอีก ${80 - cleanRef.length} ตัวอักษร`);
+    if (refStageKws.length < 2 && !(refStageKws.length >= 1 && refDepthKws.length >= 2)) {
+      parts.push("เชื่อมโยงคำสำคัญประจำด่านให้ครบ 2 คำ (หรือคำสำคัญ 1 คำ + คำเชิงจริยธรรม/วิชาชีพ 2 คำ)");
+    }
+    refHint = `💡 เพื่อเลื่อนเป็นระดับ 4: ${parts.join(" และ ")}`;
+  }
 
   return {
     labLevel,
     labLevelName: levelNames[labLevel],
     labScore,
     labMax,
+    labMatchedKws,
+    labHint,
     refLevel,
     refLevelName: levelNames[refLevel],
     refScore,
     refMax,
+    refStageKws,
+    refDepthKws,
+    refHint,
     matchedKws,
     labLength: cleanLab.length,
     refLength: cleanRef.length
   };
+}
+
+// ============================================================================
+// สร้างโค้ด Google Apps Script (Code.gs) อัตโนมัติให้ตรงกับ Frontend 100%
+// ============================================================================
+function generateCodeGsSource() {
+  const kwLines = ALL_STAGES.map(st => {
+    const lowerKws = st.rubricKeywords.map(k => k.toLowerCase());
+    return `  ${JSON.stringify(st.code)}: ${JSON.stringify(lowerKws)}`;
+  }).join(",\n");
+
+  const depthListJson = JSON.stringify(REFLECTION_DEPTH_KEYWORDS);
+
+  return `// ไฟล์ Code.gs สำหรับ Google Apps Script (CSAI 4603 Auto-Rubric Grader — Complete doGet & doPost)
+const STAGE_KEYWORDS = {
+${kwLines}
+};
+
+const REFLECTION_DEPTH_KEYWORDS = ${depthListJson};
+
+const STAGE_ORDER_MAP = {
+${ALL_STAGES.map(st => `  ${JSON.stringify(st.code)}: ${st.order}`).join(",\n")}
+};
+
+function hasMeaningfulText(str) {
+  const compact = String(str || "").replace(/\\s+/g, "");
+  if (!compact.length) return false;
+  const seen = {};
+  let uniqueCount = 0;
+  for (let i = 0; i < compact.length; i++) {
+    const ch = compact.charAt(i);
+    if (!seen[ch]) {
+      seen[ch] = true;
+      uniqueCount++;
+    }
+  }
+  return uniqueCount >= Math.min(8, compact.length);
+}
+
+function evaluateSubmissionWithRubric(stageCode, isBoss, labText, refText) {
+  const kws = STAGE_KEYWORDS[stageCode] || [];
+  const cleanLab = String(labText || "").trim();
+  const cleanRef = String(refText || "").trim();
+  const labLower = cleanLab.toLowerCase();
+  const refLower = cleanRef.toLowerCase();
+
+  const labMeaningful = hasMeaningfulText(cleanLab);
+  const refMeaningful = hasMeaningfulText(cleanRef);
+
+  const labMatched = kws.filter(function(k) { return labLower.indexOf(k) !== -1; });
+  const refStageMatched = kws.filter(function(k) { return refLower.indexOf(k) !== -1; });
+  const refDepthMatched = REFLECTION_DEPTH_KEYWORDS.filter(function(k) { return refLower.indexOf(k) !== -1; });
+
+  const allMatchedMap = {};
+  labMatched.concat(refStageMatched).forEach(function(k) { allMatchedMap[k] = true; });
+  const allMatched = Object.keys(allMatchedMap);
+
+  let labLevel = 0;
+  if (cleanLab.length > 0) {
+    labLevel = 1;
+    if (labMeaningful && cleanLab.length >= 90 && labMatched.length >= 3) labLevel = 4;
+    else if (labMeaningful && cleanLab.length >= 60 && labMatched.length >= 2) labLevel = 3;
+    else if (labMeaningful && cleanLab.length >= 30 && labMatched.length >= 1) labLevel = 2;
+  }
+
+  let refLevel = 0;
+  if (cleanRef.length > 0) {
+    refLevel = 1;
+    if (refMeaningful && cleanRef.length >= 80 && (refStageMatched.length >= 2 || (refStageMatched.length >= 1 && refDepthMatched.length >= 2))) refLevel = 4;
+    else if (refMeaningful && cleanRef.length >= 50 && (refStageMatched.length >= 1 || refDepthMatched.length >= 1)) refLevel = 3;
+    else if (refMeaningful && cleanRef.length >= 25) refLevel = 2;
+  }
+
+  const labMax = isBoss ? 150 : 60;
+  const refMax = isBoss ? 100 : 40;
+  return {
+    labLevel: labLevel,
+    refLevel: refLevel,
+    labScore: labLevel === 0 ? 0 : Math.round(labMax * (labLevel / 4)),
+    refScore: refLevel === 0 ? 0 : Math.round(refMax * (refLevel / 4)),
+    labMax: labMax,
+    refMax: refMax,
+    matchedKeywords: allMatched.join(", ")
+  };
+}
+
+function jsonResponse(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    const action = params.action || "ping";
+    if (action === "ping") {
+      return jsonResponse({
+        status: "ok",
+        message: "CSAI 4603 Auto-Rubric Grader Connected",
+        stages: Object.keys(STAGE_KEYWORDS).length
+      });
+    }
+
+    if (action === "loadPlayer") {
+      const playerName = String(params.playerName || "").trim();
+      if (!playerName) {
+        return jsonResponse({ status: "error", message: "Missing playerName" });
+      }
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const pSheet = ss.getSheetByName("Players");
+      const sSheet = ss.getSheetByName("Submissions");
+
+      let unlockedStage = 1;
+      let totalScore = 0;
+      let found = false;
+
+      if (pSheet && pSheet.getLastRow() > 1) {
+        const pRows = pSheet.getDataRange().getValues();
+        for (let i = 1; i < pRows.length; i++) {
+          if (String(pRows[i][1] || "").trim().toLowerCase() === playerName.toLowerCase()) {
+            found = true;
+            unlockedStage = Math.max(unlockedStage, Number(pRows[i][2] || 1));
+            totalScore = Number(pRows[i][3] || 0);
+          }
+        }
+      }
+
+      const submissions = {};
+      if (sSheet && sSheet.getLastRow() > 1) {
+        const sRows = sSheet.getDataRange().getValues();
+        for (let i = 1; i < sRows.length; i++) {
+          if (String(sRows[i][1] || "").trim().toLowerCase() === playerName.toLowerCase()) {
+            found = true;
+            const stageCode = String(sRows[i][2] || "");
+            const stageOrder = STAGE_ORDER_MAP[stageCode];
+            if (!stageOrder) continue;
+            const isBoss = stageCode.indexOf("BOSS") === 0;
+            const labLevel = Number(String(sRows[i][5] || "1").replace(/[^0-9]/g, "")) || 1;
+            const refLevel = Number(String(sRows[i][7] || "1").replace(/[^0-9]/g, "")) || 1;
+            const kwStr = String(sRows[i][9] || "");
+            submissions[stageOrder] = {
+              stageOrder: stageOrder,
+              stageCode: stageCode,
+              quizScore: Number(sRows[i][3] || 0),
+              labScore: Number(sRows[i][4] || 0),
+              labMax: isBoss ? 150 : 60,
+              labLevel: labLevel,
+              refScore: Number(sRows[i][6] || 0),
+              refMax: isBoss ? 100 : 40,
+              refLevel: refLevel,
+              totalStageScore: Number(sRows[i][8] || 0),
+              maxStageScore: isBoss ? 500 : 200,
+              matchedKeywords: kwStr ? kwStr.split(",").map(function(x) { return x.trim(); }).filter(Boolean) : [],
+              labText: String(sRows[i][10] || ""),
+              refText: String(sRows[i][11] || ""),
+              timestamp: sRows[i][0] ? new Date(sRows[i][0]).toLocaleString("th-TH") : ""
+            };
+          }
+        }
+      }
+
+      if (!found) {
+        return jsonResponse({ status: "not_found", playerName: playerName });
+      }
+      return jsonResponse({
+        status: "success",
+        playerName: playerName,
+        unlockedStage: unlockedStage,
+        totalScore: totalScore,
+        submissions: submissions
+      });
+    }
+
+    return jsonResponse({ status: "error", message: "Unknown action: " + action });
+  } catch (err) {
+    return jsonResponse({ status: "error", message: err.toString() });
+  }
+}
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
+    const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
+
+    if (pSheet.getLastRow() === 0) {
+      pSheet.appendRow(["UpdatedAt", "PlayerName", "UnlockedStage", "TotalScore", "LastStageCode"]);
+    }
+    if (sSheet.getLastRow() === 0) {
+      sSheet.appendRow([
+        "Timestamp", "PlayerName", "StageCode", "QuizScore",
+        "LabScore", "LabLevel", "RefScore", "RefLevel",
+        "TotalStageScore", "MatchedKeywords", "LabText", "ReflectionText"
+      ]);
+    }
+
+    const grade = evaluateSubmissionWithRubric(
+      data.stageCode, Boolean(data.isBoss), data.labOutput || "", data.reflectionText || ""
+    );
+
+    const quizScore = Number(data.quizScore || 0);
+    const totalStageScore = quizScore + grade.labScore + grade.refScore;
+    const playerName = String(data.playerName || "CSAI_Student01").trim();
+
+    sSheet.appendRow([
+      new Date(), playerName, data.stageCode, quizScore,
+      grade.labScore, "Level " + grade.labLevel,
+      grade.refScore, "Level " + grade.refLevel,
+      totalStageScore, grade.matchedKeywords,
+      data.labOutput || "", data.reflectionText || ""
+    ]);
+
+    // Upsert player summary row in Players sheet
+    const pRows = pSheet.getDataRange().getValues();
+    let existingRowIdx = -1;
+    for (let i = 1; i < pRows.length; i++) {
+      if (String(pRows[i][1] || "").trim().toLowerCase() === playerName.toLowerCase()) {
+        existingRowIdx = i + 1;
+        break;
+      }
+    }
+    const summaryRow = [new Date(), playerName, Number(data.unlockedStage || 1), Number(data.totalScore || 0), data.stageCode];
+    if (existingRowIdx > 0) {
+      pSheet.getRange(existingRowIdx, 1, 1, summaryRow.length).setValues([summaryRow]);
+    } else {
+      pSheet.appendRow(summaryRow);
+    }
+
+    return jsonResponse({ status: "success", grade: grade, totalStageScore: totalStageScore });
+  } catch (err) {
+    return jsonResponse({ status: "error", message: err.toString() });
+  }
+}`;
 }
 
 // ============================================================================
@@ -1269,21 +1722,58 @@ function evaluateStageRubric(stage, labText, refText) {
 let playerState = {
   unlockedStage: 1,
   totalScore: 0,
-  submissions: {} // เก็บประวัติผลตรวจ Rubric ของแต่ละด่านตาม order
+  submissions: {}
 };
 
+let stageDrafts = {};
 let gasWebAppUrl = "";
 let activeStage = null;
+let currentPhase = 1;
+let quizFinished = false;
 let currentQuizList = [];
 let currentQIdx = 0;
 let quizCorrectCount = 0;
+let quizFirstTryCount = 0;
 let quizEarnedScore = 0;
+let wrongAttemptsOnCurrentQ = 0;
 let playerHP = 100;
 let enemyHP = 1000;
 let enemyMaxHP = 1000;
+let displayPlayerHP = 100;
+let displayEnemyHP = 1000;
 let answeredCurrentQ = false;
 let animFrameId = null;
 let animTick = 0;
+let bannerTimer = null;
+let modalLocked = false;
+
+const battleEffects = {
+  beam: null,
+  playerFlash: 0,
+  enemyFlash: 0,
+  shake: 0,
+  popups: [],
+  particles: []
+};
+
+function saveLocalState() {
+  try {
+    localStorage.setItem("csai4603_rubric_save", JSON.stringify(playerState));
+  } catch (e) {}
+}
+
+function saveDraftsLocal() {
+  try {
+    localStorage.setItem("csai4603_drafts", JSON.stringify(stageDrafts));
+  } catch (e) {}
+}
+
+function savePlayerNameLocal() {
+  const name = document.getElementById("player-name").value;
+  try {
+    localStorage.setItem("csai4603_player_name", name);
+  } catch (e) {}
+}
 
 function switchView(viewName) {
   document.getElementById("view-map").style.display = viewName === "map" ? "block" : "none";
@@ -1308,10 +1798,15 @@ function showBanner(msg) {
   const b = document.getElementById("status-banner");
   b.innerText = msg;
   b.style.display = "block";
-  setTimeout(() => { b.style.display = "none"; }, 4500);
+  if (bannerTimer) clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => {
+    b.style.display = "none";
+    bannerTimer = null;
+  }, 4500);
 }
 
-function showModal(title, htmlContent, footerHtml) {
+function showModal(title, htmlContent, footerHtml, options) {
+  modalLocked = Boolean(options && options.locked);
   document.getElementById("modal-title").innerText = title;
   document.getElementById("modal-body").innerHTML = htmlContent;
   document.getElementById("modal-footer").innerHTML = footerHtml || `<button class="btn btn-primary" onclick="closeModal()">ตกลง</button>`;
@@ -1319,13 +1814,20 @@ function showModal(title, htmlContent, footerHtml) {
 }
 
 function closeModal() {
+  modalLocked = false;
   document.getElementById("app-modal").style.display = "none";
+}
+
+function handleModalBackdropClick(evt) {
+  if (!modalLocked && evt.target && evt.target.id === "app-modal") {
+    closeModal();
+  }
 }
 
 function openResetModal() {
   showModal(
     "ยืนยันการรีเซ็ตความคืบหน้า",
-    "ต้องการรีเซ็ตด่านที่ปลดล็อก คะแนนสะสม และประวัติการส่งงานทั้งหมดกลับไปเริ่มที่ Week 1 ใหม่หรือไม่?",
+    "ต้องการรีเซ็ตด่านที่ปลดล็อก คะแนนสะสม แบบร่างที่พิมพ์ค้างไว้ และประวัติการส่งงานทั้งหมดกลับไปเริ่มที่ Week 1 ใหม่หรือไม่?",
     `<button class="btn btn-boss" onclick="confirmReset()">ยืนยันรีเซ็ต</button>
      <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>`
   );
@@ -1333,9 +1835,13 @@ function openResetModal() {
 
 function confirmReset() {
   playerState = { unlockedStage: 1, totalScore: 0, submissions: {} };
-  try { localStorage.setItem("csai4603_rubric_save", JSON.stringify(playerState)); } catch (e) {}
+  stageDrafts = {};
+  activeStage = null;
+  saveLocalState();
+  saveDraftsLocal();
   closeModal();
-  renderMap();
+  backToMap();
+  renderSubmissionsTable();
   showBanner("🔄 รีเซ็ตข้อมูลกลับสู่ Week 1 เรียบร้อยแล้ว");
 }
 
@@ -1347,8 +1853,18 @@ function recomputeTotalScore() {
   playerState.totalScore = sum;
 }
 
+function getCourseRank(score) {
+  const pct = (score / 5000) * 100;
+  if (pct >= 90) return { grade: "A (ดีเยี่ยม)", title: "Grandmaster of Cyber Ethics & Governance" };
+  if (pct >= 80) return { grade: "B+ / A-", title: "Senior Security & AI Architect" };
+  if (pct >= 70) return { grade: "B (ดี)", title: "Certified Compliance Guardian" };
+  if (pct >= 60) return { grade: "C+ (พอใช้ดี)", title: "Security & Ethics Practitioner" };
+  return { grade: "C (กำลังพัฒนา)", title: "CSAI 4603 Apprentice" };
+}
+
 function renderMap() {
   recomputeTotalScore();
+  const submittedCount = Object.keys(playerState.submissions || {}).length;
   const maxOrder = Math.min(playerState.unlockedStage, 19);
   const currSt = ALL_STAGES.find(s => s.order === maxOrder);
   const labelText = playerState.unlockedStage > 19
@@ -1357,7 +1873,32 @@ function renderMap() {
 
   document.getElementById("ui-stage-progress").innerText = labelText;
   document.getElementById("ui-total-score").innerText = playerState.totalScore.toLocaleString();
-  document.getElementById("ui-submitted-count").innerText = Object.keys(playerState.submissions || {}).length;
+  document.getElementById("ui-submitted-count").innerText = submittedCount;
+
+  const pct = Math.round((submittedCount / 19) * 100);
+  document.getElementById("ui-progress-pct").innerText = `${pct}% (${submittedCount} / 19 ด่าน)`;
+  document.getElementById("ui-progress-fill").style.width = `${pct}%`;
+
+  const compBanner = document.getElementById("completion-banner");
+  if (submittedCount >= 19) {
+    const rank = getCourseRank(playerState.totalScore);
+    const pName = escapeHtml(document.getElementById("player-name").value.trim() || "ผู้เรียน CSAI 4603");
+    compBanner.style.display = "block";
+    compBanner.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <strong style="font-size:17px;">🎉 ยินดีด้วย ${pName}! คุณพิชิตครบทั้ง 15 สัปดาห์และปราบ Boss ครบทั้ง 4 ส่วนแล้ว!</strong>
+          <div style="font-size:13.5px; margin-top:4px;">
+            คะแนนสะสมรวม: <strong>${playerState.totalScore.toLocaleString()} / 5,000</strong> (${((playerState.totalScore / 5000) * 100).toFixed(1)}%) •
+            ระดับผลการประเมิน: <strong>${rank.grade}</strong> • ฉายา: <strong>${rank.title}</strong>
+          </div>
+        </div>
+        <button class="btn btn-success btn-sm" onclick="switchView('rubric')">📋 ดูใบสรุปผล &amp; ส่งออกรายงาน</button>
+      </div>
+    `;
+  } else {
+    compBanner.style.display = "none";
+  }
 
   const container = document.getElementById("modules-container");
   container.innerHTML = "";
@@ -1365,11 +1906,11 @@ function renderMap() {
   COURSE_MODULES.forEach(mod => {
     const block = document.createElement("div");
     block.className = "module-block";
-    const clearedInMod = mod.stages.filter(s => s.order < playerState.unlockedStage).length;
+    const clearedInMod = mod.stages.filter(s => s.order < playerState.unlockedStage || Boolean((playerState.submissions || {})[s.order])).length;
 
     block.innerHTML = `
       <div class="module-header">
-        <h2 class="module-title">${mod.moduleTitle}</h2>
+        <h2 class="module-title">${escapeHtml(mod.moduleTitle)}</h2>
         <span class="module-meta">ผ่านแล้ว ${clearedInMod} / ${mod.stages.length} ด่าน</span>
       </div>
       <div class="stages-flow" id="flow-mod-${mod.moduleId}"></div>
@@ -1378,9 +1919,9 @@ function renderMap() {
 
     const grid = block.querySelector(`#flow-mod-${mod.moduleId}`);
     mod.stages.forEach(st => {
-      const unlocked = st.order <= playerState.unlockedStage;
-      const cleared = st.order < playerState.unlockedStage;
       const subData = (playerState.submissions || {})[st.order];
+      const cleared = st.order < playerState.unlockedStage || Boolean(subData);
+      const unlocked = st.order <= playerState.unlockedStage || cleared;
       const maxPts = st.isBoss ? 500 : 200;
 
       const card = document.createElement("div");
@@ -1389,7 +1930,7 @@ function renderMap() {
       let statusText = "🔒 ต้องผ่านด่านก่อนหน้า";
       if (cleared) {
         statusText = subData
-          ? `✅ ตรวจแล้ว: ${subData.totalStageScore}/${maxPts} คะแนน`
+          ? `✅ ตรวจแล้ว: ${subData.totalStageScore}/${maxPts} คะแนน (เล่นซ้ำ/แก้ไขได้)`
           : `✅ ผ่านด่านนี้แล้ว (เล่นซ้ำได้)`;
       } else if (unlocked) {
         statusText = st.isBoss
@@ -1397,20 +1938,33 @@ function renderMap() {
           : "▶ เริ่มทำภารกิจ (10 ข้อ + Lab + Reflection)";
       }
 
+      const hasDraft = Boolean(stageDrafts[st.order] && (stageDrafts[st.order].labText || stageDrafts[st.order].refText));
+      const draftTag = (!cleared && hasDraft) ? `<div style="font-size:11.5px; color:var(--warning); font-weight:700; margin-bottom:6px;">📝 มีแบบร่างที่บันทึกค้างไว้</div>` : "";
+
       card.innerHTML = `
         <div>
           <div class="stage-top">
-            <span class="stage-tag">${st.code}</span>
+            <span class="stage-tag">${escapeHtml(st.code)}</span>
             <span>เต็ม ${maxPts} pts</span>
           </div>
-          <div class="stage-name">${st.name}</div>
-          <div class="stage-sub">👾 ${st.enemy}<br>📝 ข้อสอบ 10 ข้อ + ปฏิบัติ Lab + สะท้อนคิด</div>
+          <div class="stage-name">${escapeHtml(st.name)}</div>
+          <div class="stage-sub">👾 ${escapeHtml(st.enemy)}<br>📝 ข้อสอบ 10 ข้อ + ปฏิบัติ Lab + สะท้อนคิด</div>
+          ${draftTag}
         </div>
-        <div class="stage-status">${statusText}</div>
+        <div class="stage-status">${escapeHtml(statusText)}</div>
       `;
 
       if (unlocked) {
+        card.setAttribute("tabindex", "0");
+        card.setAttribute("role", "button");
+        card.setAttribute("aria-label", `${st.code} ${st.name}`);
         card.onclick = () => startStage(st);
+        card.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            startStage(st);
+          }
+        };
       }
       grid.appendChild(card);
     });
@@ -1425,108 +1979,313 @@ function startStage(stageObj) {
   currentQuizList = buildTenBalancedQuestions(stageObj);
   currentQIdx = 0;
   quizCorrectCount = 0;
+  quizFirstTryCount = 0;
   quizEarnedScore = 0;
+  wrongAttemptsOnCurrentQ = 0;
+  quizFinished = false;
   playerHP = 100;
   enemyMaxHP = 1000;
   enemyHP = 1000;
+  displayPlayerHP = 100;
+  displayEnemyHP = 1000;
   answeredCurrentQ = false;
+  battleEffects.beam = null;
+  battleEffects.playerFlash = 0;
+  battleEffects.enemyFlash = 0;
+  battleEffects.shake = 0;
+  battleEffects.popups = [];
+  battleEffects.particles = [];
 
   document.getElementById("view-map").style.display = "none";
   document.getElementById("view-rubric").style.display = "none";
   document.getElementById("view-cloud").style.display = "none";
   document.getElementById("view-stage").style.display = "block";
 
-  document.getElementById("st-badge").innerText = `${stageObj.code} • เต็ม ${stageObj.isBoss ? 500 : 200} คะแนน`;
+  const prevSub = (playerState.submissions || {})[stageObj.order];
+  const replayHint = prevSub ? ` • เคยทำได้ ${prevSub.totalStageScore}/${stageObj.isBoss ? 500 : 200} (คลิกแถบเฟส 2–3 เพื่อแก้ไข Lab/Reflection ได้ทันที)` : "";
+  document.getElementById("st-badge").innerText = `${stageObj.code} • เต็ม ${stageObj.isBoss ? 500 : 200} คะแนน${replayHint}`;
   document.getElementById("st-title").innerText = stageObj.name;
 
   setPhaseUI(1);
 
-  // เตรียมข้อมูล Lab & Reflection
+  // เตรียมข้อมูล Lab & Reflection (โหลดจากแบบร่างก่อน หากไม่มีจึงใช้ประวัติที่เคยส่ง)
   document.getElementById("lab-prompt-text").innerText = stageObj.labPrompt;
   document.getElementById("ref-prompt-text").innerText = stageObj.refPrompt;
 
-  const prevSub = (playerState.submissions || {})[stageObj.order];
-  document.getElementById("lab-textarea").value = prevSub ? prevSub.labText : "";
-  document.getElementById("ref-textarea").value = prevSub ? prevSub.refText : "";
+  const draft = stageDrafts[stageObj.order];
+  const initialLab = draft && typeof draft.labText === "string" ? draft.labText : (prevSub ? prevSub.labText : "");
+  const initialRef = draft && typeof draft.refText === "string" ? draft.refText : (prevSub ? prevSub.refText : "");
+  document.getElementById("lab-textarea").value = initialLab;
+  document.getElementById("ref-textarea").value = initialRef;
+  document.getElementById("lab-draft-status").innerText = draft ? "💾 โหลดแบบร่างล่าสุดแล้ว" : "";
+  document.getElementById("ref-draft-status").innerText = draft ? "💾 โหลดแบบร่างล่าสุดแล้ว" : "";
 
-  renderKeywordChips(stageObj, []);
   liveEvaluateRubric();
-
   renderCurrentQuestion();
+  window.scrollTo({ top: 0, behavior: "smooth" });
   if (!animFrameId) renderBattleLoop();
 }
 
+function canJumpToPhase(phaseNum) {
+  if (!activeStage) return false;
+  if (phaseNum === 1) return true;
+  const hasPrevSub = Boolean((playerState.submissions || {})[activeStage.order]);
+  if (quizFinished || hasPrevSub) return true;
+  return false;
+}
+
+function handleStepClick(phaseNum) {
+  if (!activeStage) return;
+  if (!canJumpToPhase(phaseNum)) {
+    showBanner("📝 กรุณาทำแบบทดสอบ 10 ข้อให้ครบก่อน เพื่อเปิดไปยังเฟส Practical Lab และ Reflection");
+    return;
+  }
+  if (phaseNum === 3) {
+    const labVal = document.getElementById("lab-textarea").value.trim();
+    if (labVal.length < 20) {
+      showBanner("🛠️ กรุณาบันทึก Practical Lab อย่างน้อย 20 ตัวอักษรก่อนไปยังเฟส Reflection");
+      setPhaseUI(2);
+      return;
+    }
+  }
+  setPhaseUI(phaseNum);
+  liveEvaluateRubric();
+}
+
 function setPhaseUI(phaseNum) {
+  currentPhase = phaseNum;
   document.getElementById("phase-1-quiz").style.display = phaseNum === 1 ? "block" : "none";
   document.getElementById("phase-2-lab").style.display = phaseNum === 2 ? "block" : "none";
   document.getElementById("phase-3-reflection").style.display = phaseNum === 3 ? "block" : "none";
 
-  document.getElementById("step-ind-1").className = "step-item " + (phaseNum === 1 ? "active" : "done");
-  document.getElementById("step-ind-2").className = "step-item " + (phaseNum === 2 ? "active" : (phaseNum > 2 ? "done" : ""));
-  document.getElementById("step-ind-3").className = "step-item " + (phaseNum === 3 ? "active" : "");
+  const hasPrevSub = Boolean(activeStage && (playerState.submissions || {})[activeStage.order]);
+  const unlockedLabRef = quizFinished || hasPrevSub;
+
+  const s1 = document.getElementById("step-ind-1");
+  const s2 = document.getElementById("step-ind-2");
+  const s3 = document.getElementById("step-ind-3");
+
+  s1.className = "step-item clickable " + (phaseNum === 1 ? "active" : "done");
+  s2.className = "step-item " + (unlockedLabRef ? "clickable " : "") + (phaseNum === 2 ? "active" : (phaseNum > 2 ? "done" : ""));
+  s3.className = "step-item " + (unlockedLabRef ? "clickable " : "") + (phaseNum === 3 ? "active" : "");
+
+  const finalizeBtn = document.getElementById("btn-finalize-stage");
+  if (finalizeBtn && activeStage) {
+    finalizeBtn.innerText = activeStage.order >= 19
+      ? "🏆 ตรวจให้คะแนนตาม Rubric & พิชิต Final Boss!"
+      : "🏆 ตรวจให้คะแนนตาม Rubric & ปลดล็อกด่านถัดไป!";
+  }
+}
+
+function spawnBattleEffect(type, label) {
+  if (type === "playerAttack") {
+    battleEffects.beam = { fromX: 145, toX: 675, progress: 0, color: "#0563C1" };
+    battleEffects.enemyFlash = 14;
+    battleEffects.shake = 10;
+    battleEffects.popups.push({ x: 710, y: 82, text: label, color: "#1E7E34", life: 45 });
+    for (let i = 0; i < 12; i++) {
+      battleEffects.particles.push({
+        x: 710, y: 125,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 0.8) * 5,
+        color: i % 2 === 0 ? "#0563C1" : "#38BDF8",
+        life: 24 + Math.random() * 14
+      });
+    }
+  } else if (type === "enemyAttack") {
+    battleEffects.beam = { fromX: 675, toX: 145, progress: 0, color: "#C92A2A" };
+    battleEffects.playerFlash = 14;
+    battleEffects.shake = 12;
+    battleEffects.popups.push({ x: 112, y: 85, text: label, color: "#C92A2A", life: 45 });
+  }
 }
 
 function renderBattleLoop() {
   animTick++;
   const canvas = document.getElementById("battleCanvas");
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const W = canvas.width;
+  const H = canvas.height;
 
-  // ตารางพื้นหลัง
+  displayPlayerHP += (playerHP - displayPlayerHP) * 0.18;
+  displayEnemyHP += (enemyHP - displayEnemyHP) * 0.18;
+
+  ctx.save();
+  if (battleEffects.shake > 0) {
+    const dx = (Math.random() - 0.5) * battleEffects.shake;
+    const dy = (Math.random() - 0.5) * battleEffects.shake * 0.6;
+    ctx.translate(dx, dy);
+    battleEffects.shake *= 0.82;
+    if (battleEffects.shake < 0.4) battleEffects.shake = 0;
+  }
+
+  ctx.clearRect(0, 0, W, H);
+
+  // พื้นหลังแบบ Cyber Grid
+  ctx.fillStyle = "#F4F6F9";
+  ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "#E1E5EA";
   ctx.lineWidth = 1;
-  for (let x = 0; x < canvas.width; x += 40) {
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  for (let x = 0; x < W; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
   }
-  for (let y = 0; y < canvas.height; y += 40) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  for (let y = 0; y < H; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
   }
 
-  // วาดผู้เรียน (ซ้าย)
-  ctx.fillStyle = "#0563C1";
-  ctx.fillRect(75, 95, 65, 65);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 16px Courier, monospace";
-  ctx.fillText("CSAI", 87, 133);
+  // เส้นพื้นเวที
+  ctx.strokeStyle = "#CBD5E1";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(30, 178); ctx.lineTo(W - 30, 178); ctx.stroke();
 
+  // ข้อความสถานะผู้เรียน (ซ้าย - ชิดซ้าย)
+  ctx.textAlign = "left";
   ctx.fillStyle = "#1A1D21";
   ctx.font = "bold 13px Consolas, monospace";
-  ctx.fillText(`ผู้เรียน CSAI 4603 (HP: ${playerHP}/100)`, 45, 52);
+  ctx.fillText(`ผู้เรียน CSAI 4603 (HP: ${Math.round(playerHP)}/100)`, 36, 36);
   ctx.fillStyle = "#D4D8DD";
-  ctx.fillRect(45, 62, 200, 12);
-  ctx.fillStyle = "#1E7E34";
-  ctx.fillRect(45, 62, (playerHP / 100) * 200, 12);
+  ctx.fillRect(36, 46, 230, 14);
+  ctx.fillStyle = playerHP <= 20 ? "#C92A2A" : (playerHP <= 50 ? "#B45309" : "#1E7E34");
+  ctx.fillRect(36, 46, Math.max(0, (displayPlayerHP / 100) * 230), 14);
+  ctx.strokeStyle = "#94A3B8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(36, 46, 230, 14);
 
-  // วาดศัตรู/Boss (ขวา)
-  const isBoss = activeStage && activeStage.isBoss;
-  const bounce = Math.sin(animTick * 0.08) * 6;
-  const eColor = isBoss ? "#C92A2A" : "#0563C1";
-  ctx.fillStyle = eColor;
-  ctx.fillRect(670, 88 + bounce, isBoss ? 85 : 68, isBoss ? 75 : 65);
+  // วาดตัวละครผู้เรียน (ซ้าย)
+  const pBounce = Math.sin(animTick * 0.06) * 3;
+  ctx.fillStyle = battleEffects.playerFlash > 0 ? "#C92A2A" : "#0563C1";
+  if (battleEffects.playerFlash > 0) battleEffects.playerFlash--;
+  ctx.fillRect(76, 100 + pBounce, 68, 68);
+  ctx.strokeStyle = "#044E99";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(76, 100 + pBounce, 68, 68);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 14px Courier, monospace";
-  ctx.fillText(isBoss ? "BOSS" : "WEEK", 690, 128 + bounce);
+  ctx.font = "bold 16px Courier, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("CSAI", 110, 134 + pBounce);
+  ctx.font = "bold 11px Consolas, monospace";
+  ctx.fillText("DEFENDER", 110, 152 + pBounce);
 
+  // ข้อความสถานะศัตรู/Boss (ขวา - ชิดขวา ป้องกันข้อความล้นขอบ)
+  const isBoss = Boolean(activeStage && activeStage.isBoss);
+  const eColor = isBoss ? "#C92A2A" : "#0563C1";
+  const rawEnemyName = activeStage ? activeStage.enemy : "Enemy";
+  const shortEnemyName = rawEnemyName.length > 36 ? rawEnemyName.slice(0, 35) + "…" : rawEnemyName;
+
+  ctx.textAlign = "right";
   ctx.fillStyle = isBoss ? "#C92A2A" : "#1A1D21";
   ctx.font = "bold 13px Consolas, monospace";
-  const eName = activeStage ? activeStage.enemy : "Enemy";
-  ctx.fillText(`${eName} (HP: ${enemyHP}/${enemyMaxHP})`, 480, 52);
-  ctx.fillStyle = "#D4D8DD";
-  ctx.fillRect(480, 62, 340, 12);
-  ctx.fillStyle = eColor;
-  ctx.fillRect(480, 62, (enemyHP / enemyMaxHP) * 340, 12);
+  ctx.fillText(`${shortEnemyName} (HP: ${Math.round(enemyHP)}/${enemyMaxHP})`, W - 36, 36);
 
+  const barW = 340;
+  const barX = W - 36 - barW;
+  ctx.fillStyle = "#D4D8DD";
+  ctx.fillRect(barX, 46, barW, 14);
+  ctx.fillStyle = enemyHP <= 0 ? "#1E7E34" : eColor;
+  ctx.fillRect(barX, 46, Math.max(0, (displayEnemyHP / enemyMaxHP) * barW), 14);
+  ctx.strokeStyle = "#94A3B8";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, 46, barW, 14);
+
+  // วาดศัตรู/Boss (ขวา)
+  const eBounce = enemyHP > 0 ? Math.sin(animTick * 0.08) * 6 : 12;
+  const eW = isBoss ? 92 : 72;
+  const eH = isBoss ? 80 : 68;
+  const eX = W - 180;
+  const eY = (isBoss ? 88 : 98) + eBounce;
+
+  if (enemyHP > 0) {
+    if (isBoss) {
+      // ออร่า Boss
+      ctx.fillStyle = "rgba(201, 42, 42, 0.14)";
+      ctx.beginPath();
+      ctx.arc(eX + eW / 2, eY + eH / 2, 56 + Math.sin(animTick * 0.1) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = battleEffects.enemyFlash > 0 ? "#F59E0B" : eColor;
+    if (battleEffects.enemyFlash > 0) battleEffects.enemyFlash--;
+    ctx.fillRect(eX, eY, eW, eH);
+    ctx.strokeStyle = isBoss ? "#7D1A1A" : "#044E99";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(eX, eY, eW, eH);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.textAlign = "center";
+    ctx.font = "bold 15px Courier, monospace";
+    ctx.fillText(isBoss ? "BOSS" : "STAGE", eX + eW / 2, eY + eH / 2 - 2);
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillText(activeStage ? activeStage.code : "", eX + eW / 2, eY + eH / 2 + 16);
+  } else {
+    ctx.fillStyle = "#1E7E34";
+    ctx.textAlign = "center";
+    ctx.font = "bold 18px Courier, monospace";
+    ctx.fillText("DEFEATED!", eX + eW / 2, 134);
+  }
+
+  // ลำแสงโจมตี (Attack Beam)
+  if (battleEffects.beam) {
+    const bm = battleEffects.beam;
+    bm.progress += 0.14;
+    const curX = bm.fromX + (bm.toX - bm.fromX) * Math.min(1, bm.progress);
+    ctx.strokeStyle = bm.color;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(bm.fromX, 134);
+    ctx.lineTo(curX, 134);
+    ctx.stroke();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.arc(curX, 134, 7, 0, Math.PI * 2);
+    ctx.fill();
+    if (bm.progress >= 1.2) battleEffects.beam = null;
+  }
+
+  // อนุภาค (Particles)
+  for (let i = battleEffects.particles.length - 1; i >= 0; i--) {
+    const p = battleEffects.particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.2;
+    p.life--;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 5, 5);
+    if (p.life <= 0) battleEffects.particles.splice(i, 1);
+  }
+
+  // ตัวเลขดาเมจลอยขึ้น (Damage Popups)
+  ctx.textAlign = "center";
+  ctx.font = "bold 16px Consolas, monospace";
+  for (let i = battleEffects.popups.length - 1; i >= 0; i--) {
+    const pop = battleEffects.popups[i];
+    pop.y -= 0.9;
+    pop.life--;
+    ctx.globalAlpha = Math.min(1, pop.life / 15);
+    ctx.fillStyle = pop.color;
+    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.globalAlpha = 1;
+    if (pop.life <= 0) battleEffects.popups.splice(i, 1);
+  }
+
+  // ป้ายกลางเวที
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748B";
+  ctx.font = "bold 12px Consolas, monospace";
+  ctx.fillText(`Q ${Math.min(currentQIdx + 1, 10)} / 10`, W / 2, 198);
+
+  ctx.restore();
   animFrameId = requestAnimationFrame(renderBattleLoop);
 }
 
 function renderCurrentQuestion() {
   answeredCurrentQ = false;
+  wrongAttemptsOnCurrentQ = 0;
   document.getElementById("q-feedback").style.display = "none";
   document.getElementById("btn-next-q").style.display = "none";
 
   const qObj = currentQuizList[currentQIdx];
   document.getElementById("q-progress-text").innerText = `คำถามข้อที่ ${currentQIdx + 1} / 10 (${activeStage.code})`;
   document.getElementById("quiz-live-score").innerText = quizEarnedScore;
+  document.getElementById("quiz-firsttry-count").innerText = quizFirstTryCount;
   document.getElementById("quiz-correct-count").innerText = quizCorrectCount;
   document.getElementById("q-title").innerText = qObj.questionText;
 
@@ -1537,34 +2296,53 @@ function renderCurrentQuestion() {
   qObj.choices.forEach((ch, idx) => {
     const btn = document.createElement("button");
     btn.className = "choice-btn";
+    btn.setAttribute("data-choice-idx", String(idx));
     btn.innerText = `${thaiLabels[idx]}. ${ch.text}`;
     btn.onclick = () => handleAnswerChoice(ch, btn);
     box.appendChild(btn);
   });
 }
 
+function getPointsForAttempt(isBoss, wrongCount) {
+  const table = isBoss ? [25, 15, 8, 0] : [10, 6, 3, 0];
+  return table[Math.min(wrongCount, table.length - 1)];
+}
+
+function disableAllChoiceButtons() {
+  document.querySelectorAll("#q-choices .choice-btn").forEach(b => { b.disabled = true; });
+}
+
 function handleAnswerChoice(choiceObj, btnEl) {
-  if (answeredCurrentQ) return;
+  if (answeredCurrentQ || playerHP <= 0) return;
 
   const fb = document.getElementById("q-feedback");
   const qObj = currentQuizList[currentQIdx];
-  const ptsPerQ = activeStage.isBoss ? 25 : 10; // 10 ข้อ = 100 คะแนน (Week) หรือ 250 คะแนน (Boss)
 
   if (choiceObj.isCorrect) {
     answeredCurrentQ = true;
+    const earned = getPointsForAttempt(activeStage.isBoss, wrongAttemptsOnCurrentQ);
+    if (wrongAttemptsOnCurrentQ === 0) quizFirstTryCount++;
     quizCorrectCount++;
-    quizEarnedScore += ptsPerQ;
+    quizEarnedScore += earned;
     enemyHP = Math.max(0, enemyHP - 100);
+
     btnEl.classList.add("correct");
+    disableAllChoiceButtons();
+    spawnBattleEffect("playerAttack", `-100 HP (+${earned})`);
 
     document.getElementById("quiz-live-score").innerText = quizEarnedScore;
+    document.getElementById("quiz-firsttry-count").innerText = quizFirstTryCount;
     document.getElementById("quiz-correct-count").innerText = quizCorrectCount;
+
+    const attemptNote = wrongAttemptsOnCurrentQ === 0
+      ? `ตอบถูกในครั้งแรก! (+${earned} คะแนนเต็ม)`
+      : `ตอบถูกในครั้งที่ ${wrongAttemptsOnCurrentQ + 1} (+${earned} คะแนน)`;
 
     fb.style.display = "block";
     fb.style.background = "var(--success-bg)";
     fb.style.border = "1px solid var(--success)";
     fb.style.color = "#0F401A";
-    fb.innerHTML = `✅ <strong>ถูกต้อง! โจมตีศัตรู -100 HP (+${ptsPerQ} คะแนน)</strong><br>${qObj.explanation}`;
+    fb.innerHTML = `✅ <strong>ถูกต้อง! โจมตีศัตรู -100 HP • ${escapeHtml(attemptNote)}</strong><br>${escapeHtml(qObj.explanation)}`;
 
     const nextBtn = document.getElementById("btn-next-q");
     nextBtn.style.display = "inline-flex";
@@ -1572,22 +2350,29 @@ function handleAnswerChoice(choiceObj, btnEl) {
       ? `ไปยังข้อที่ ${currentQIdx + 2} / 10 ➔`
       : "🎉 จบครบ 10 ข้อ! ไปยังเฟส 2: ภารกิจฝึกปฏิบัติ (Practical Lab) ➔";
   } else {
+    wrongAttemptsOnCurrentQ++;
     playerHP = Math.max(0, playerHP - 20);
     btnEl.classList.add("wrong");
     btnEl.disabled = true;
+    spawnBattleEffect("enemyAttack", "-20 HP");
 
     fb.style.display = "block";
     fb.style.background = "var(--boss-bg)";
     fb.style.border = "1px solid var(--boss)";
     fb.style.color = "#7D1A1A";
-    fb.innerHTML = `❌ <strong>ยังไม่ถูกต้อง (-20 HP)!</strong> พิจารณาความหมายเชิงวิศวกรรมและธรรมาภิบาลแล้วเลือกคำตอบที่ถูกต้องอีกครั้ง`;
+    const sourceHint = choiceObj.sourceTopic
+      ? ` ตัวเลือกนี้เป็นแนวปฏิบัติของเรื่อง "<strong>${escapeHtml(choiceObj.sourceTopic)}</strong>" มากกว่า — ลองพิจารณาประเด็น "<strong>${escapeHtml(qObj.topicTitle)}</strong>" อีกครั้ง`
+      : " พิจารณาความหมายเชิงวิศวกรรมและธรรมาภิบาลแล้วเลือกคำตอบที่ถูกต้องอีกครั้ง";
+    fb.innerHTML = `❌ <strong>ยังไม่ตรงประเด็น (-20 HP)!</strong>${sourceHint}`;
 
     if (playerHP <= 0) {
+      disableAllChoiceButtons();
       showModal(
         "💥 พลังชีวิตหมด!",
         "คุณเสีย HP ครบ 100 หน่วย กรุณาทบทวนหลักการของสัปดาห์นี้แล้วเริ่มทำแบบทดสอบใหม่อีกครั้ง",
         `<button class="btn btn-primary" onclick="closeModal(); startStage(activeStage);">เริ่มด่านนี้ใหม่</button>
-         <button class="btn btn-secondary" onclick="closeModal(); backToMap();">กลับหน้าแผนที่</button>`
+         <button class="btn btn-secondary" onclick="closeModal(); backToMap();">กลับหน้าแผนที่</button>`,
+        { locked: true }
       );
     }
   }
@@ -1598,16 +2383,19 @@ function nextQuestion() {
     currentQIdx++;
     renderCurrentQuestion();
   } else {
+    quizFinished = true;
     setPhaseUI(2);
     liveEvaluateRubric();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }
 
 // ============================================================================
-// ระบบแสดงผลตรวจ Rubric แบบ Real-time ขณะพิมพ์ Lab และ Reflection
+// ระบบแสดงผลตรวจ Rubric แบบ Real-time และบันทึกแบบร่างอัตโนมัติ (Draft Auto-Save)
 // ============================================================================
-function renderKeywordChips(stage, matchedList) {
-  const wrap = document.getElementById("lab-kw-chips");
+function renderKeywordChipsTo(containerId, stage, matchedList) {
+  const wrap = document.getElementById(containerId);
+  if (!wrap) return;
   wrap.innerHTML = "";
   stage.rubricKeywords.forEach(kw => {
     const isHit = matchedList.some(m => m.toLowerCase() === kw.toLowerCase());
@@ -1618,62 +2406,108 @@ function renderKeywordChips(stage, matchedList) {
   });
 }
 
+function onDraftInput() {
+  if (activeStage) {
+    stageDrafts[activeStage.order] = {
+      labText: document.getElementById("lab-textarea").value,
+      refText: document.getElementById("ref-textarea").value,
+      updatedAt: new Date().toLocaleTimeString("th-TH")
+    };
+    saveDraftsLocal();
+    const badgeText = `💾 บันทึกแบบร่างอัตโนมัติ (${stageDrafts[activeStage.order].updatedAt})`;
+    document.getElementById("lab-draft-status").innerText = badgeText;
+    document.getElementById("ref-draft-status").innerText = badgeText;
+  }
+  liveEvaluateRubric();
+}
+
+function getEffectiveQuizScoreForActiveStage() {
+  if (!activeStage) return 0;
+  const prevSub = (playerState.submissions || {})[activeStage.order];
+  if (quizFinished) {
+    return prevSub ? Math.max(Number(prevSub.quizScore || 0), quizEarnedScore) : quizEarnedScore;
+  }
+  return prevSub ? Number(prevSub.quizScore || 0) : quizEarnedScore;
+}
+
 function liveEvaluateRubric() {
   if (!activeStage) return;
   const labVal = document.getElementById("lab-textarea").value;
   const refVal = document.getElementById("ref-textarea").value;
   const res = evaluateStageRubric(activeStage, labVal, refVal);
+  const effQuiz = getEffectiveQuizScoreForActiveStage();
+  const maxStageScore = activeStage.isBoss ? 500 : 200;
 
-  renderKeywordChips(activeStage, res.matchedKws);
+  renderKeywordChipsTo("lab-kw-chips", activeStage, res.labMatchedKws);
+  renderKeywordChipsTo("ref-kw-chips", activeStage, res.refStageKws);
 
   const labBox = document.getElementById("lab-live-eval");
   labBox.innerHTML = `
     <div><strong>📊 ผลประเมิน Practical Lab ตามเกณฑ์ Rubric (แบบเรียลไทม์):</strong></div>
     <div style="margin-top: 4px;">
-      • ระดับคุณภาพ: <strong style="color: var(--brand);">${res.labLevelName}</strong>
+      • ระดับคุณภาพ: <strong style="color: var(--brand);">${escapeHtml(res.labLevelName)}</strong>
       (ได้ <strong>${res.labScore} / ${res.labMax}</strong> คะแนน) |
       ความยาวข้อความ: <strong>${res.labLength}</strong> ตัวอักษร |
-      คำสำคัญที่ตรวจพบ: <strong>${res.matchedKws.length} / ${activeStage.rubricKeywords.length}</strong> คำ
+      คำสำคัญในช่อง Lab: <strong>${res.labMatchedKws.length} / ${activeStage.rubricKeywords.length}</strong> คำ
     </div>
+    <div class="rubric-hint ${res.labLevel === 4 ? "complete" : ""}">${escapeHtml(res.labHint)}</div>
   `;
 
   const refBox = document.getElementById("ref-live-eval");
   refBox.innerHTML = `
     <div><strong>📊 ผลประเมิน Reflection ตามเกณฑ์ Rubric (แบบเรียลไทม์):</strong></div>
     <div style="margin-top: 4px;">
-      • ระดับคุณภาพ: <strong style="color: var(--brand);">${res.refLevelName}</strong>
+      • ระดับคุณภาพ: <strong style="color: var(--brand);">${escapeHtml(res.refLevelName)}</strong>
       (ได้ <strong>${res.refScore} / ${res.refMax}</strong> คะแนน) |
       ความยาวข้อความ: <strong>${res.refLength}</strong> ตัวอักษร |
-      คะแนนรวมด่านนี้ทั้งหมด: <strong style="color: var(--success);">${quizEarnedScore + res.labScore + res.refScore} / ${activeStage.isBoss ? 500 : 200}</strong> คะแนน
+      คำสำคัญประจำด่าน: <strong>${res.refStageKws.length}</strong> คำ |
+      คำเชื่อมโยงเชิงวิชาชีพ/จริยธรรม: <strong>${res.refDepthKws.length}</strong> คำ
     </div>
+    <div style="margin-top: 4px;">
+      • คาดการณ์คะแนนรวมด่านนี้ทั้งหมด (Quiz ${effQuiz} + Lab ${res.labScore} + Ref ${res.refScore}):
+      <strong style="color: var(--success);">${effQuiz + res.labScore + res.refScore} / ${maxStageScore}</strong> คะแนน
+    </div>
+    <div class="rubric-hint ${res.refLevel === 4 ? "complete" : ""}">${escapeHtml(res.refHint)}</div>
   `;
 }
 
 function proceedToReflection() {
   const labVal = document.getElementById("lab-textarea").value.trim();
-  if (labVal.length < 20) {
-    showModal("กรุณาบันทึกผลปฏิบัติการ (Practical Lab)", "กรุณาพิมพ์รายละเอียดผลการปฏิบัติการอย่างน้อย 20 ตัวอักษรเพื่อให้ระบบตรวจประเมินตามเกณฑ์ Rubric ได้อย่างถูกต้อง");
+  if (labVal.length < 20 || !hasMeaningfulText(labVal)) {
+    showModal("กรุณาบันทึกผลปฏิบัติการ (Practical Lab)", "กรุณาพิมพ์รายละเอียดผลการปฏิบัติการอย่างน้อย 20 ตัวอักษรที่มีความหมาย เพื่อให้ระบบตรวจประเมินตามเกณฑ์ Rubric ได้อย่างถูกต้อง");
     return;
   }
   setPhaseUI(3);
   liveEvaluateRubric();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function backToLabPhase() {
   setPhaseUI(2);
+  liveEvaluateRubric();
 }
 
 async function finalizeStageSubmission() {
+  if (!activeStage) return;
   const labVal = document.getElementById("lab-textarea").value.trim();
   const refVal = document.getElementById("ref-textarea").value.trim();
 
-  if (refVal.length < 20) {
-    showModal("กรุณาเขียนบันทึกสะท้อนคิด (Reflection)", "กรุณาเขียนบันทึกสะท้อนคิดอย่างน้อย 20 ตัวอักษรเพื่อรับการตรวจประเมินตามเกณฑ์ Rubric และปลดล็อกด่านถัดไป");
+  if (labVal.length < 20 || !hasMeaningfulText(labVal)) {
+    showModal("กรุณาตรวจสอบ Practical Lab", "กรุณาพิมพ์รายละเอียดผลการปฏิบัติการอย่างน้อย 20 ตัวอักษรที่มีความหมายก่อนส่งงาน");
+    setPhaseUI(2);
+    return;
+  }
+  if (refVal.length < 20 || !hasMeaningfulText(refVal)) {
+    showModal("กรุณาเขียนบันทึกสะท้อนคิด (Reflection)", "กรุณาเขียนบันทึกสะท้อนคิดอย่างน้อย 20 ตัวอักษรที่มีความหมาย เพื่อรับการตรวจประเมินตามเกณฑ์ Rubric และปลดล็อกด่านถัดไป");
     return;
   }
 
+  const prevSub = (playerState.submissions || {})[activeStage.order];
+  const effectiveQuizScore = getEffectiveQuizScoreForActiveStage();
+  const keptHigherQuiz = Boolean(prevSub && prevSub.quizScore > quizEarnedScore);
+
   const grade = evaluateStageRubric(activeStage, labVal, refVal);
-  const totalStageScore = quizEarnedScore + grade.labScore + grade.refScore;
+  const totalStageScore = effectiveQuizScore + grade.labScore + grade.refScore;
   const maxStageScore = activeStage.isBoss ? 500 : 200;
 
   playerState.submissions = playerState.submissions || {};
@@ -1681,7 +2515,7 @@ async function finalizeStageSubmission() {
     stageOrder: activeStage.order,
     stageCode: activeStage.code,
     stageName: activeStage.name,
-    quizScore: quizEarnedScore,
+    quizScore: effectiveQuizScore,
     labScore: grade.labScore,
     labMax: grade.labMax,
     labLevel: grade.labLevel,
@@ -1696,54 +2530,86 @@ async function finalizeStageSubmission() {
     timestamp: new Date().toLocaleString("th-TH")
   };
 
-  if (activeStage.order === playerState.unlockedStage && playerState.unlockedStage <= 19) {
-    playerState.unlockedStage++;
+  if (activeStage.order >= playerState.unlockedStage && playerState.unlockedStage <= 19) {
+    playerState.unlockedStage = activeStage.order + 1;
   }
   recomputeTotalScore();
+  saveLocalState();
 
-  try {
-    localStorage.setItem("csai4603_rubric_save", JSON.stringify(playerState));
-  } catch (e) {}
+  // ล้างแบบร่างของด่านนี้หลังส่งสำเร็จ
+  delete stageDrafts[activeStage.order];
+  saveDraftsLocal();
 
   // ส่งข้อมูลไป Google Apps Script หากตั้งค่า URL ไว้
+  let cloudSyncNote = "";
   if (gasWebAppUrl && gasWebAppUrl.startsWith("http")) {
     const playerName = document.getElementById("player-name").value.trim() || "CSAI_Student01";
+    const payload = JSON.stringify({
+      playerName: playerName,
+      unlockedStage: playerState.unlockedStage,
+      totalScore: playerState.totalScore,
+      stageCode: activeStage.code,
+      isBoss: activeStage.isBoss,
+      quizScore: effectiveQuizScore,
+      labOutput: labVal,
+      reflectionText: refVal
+    });
     try {
-      await fetch(gasWebAppUrl, {
+      const resp = await fetch(gasWebAppUrl, {
         method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          playerName: playerName,
-          unlockedStage: playerState.unlockedStage,
-          totalScore: playerState.totalScore,
-          stageCode: activeStage.code,
-          isBoss: activeStage.isBoss,
-          quizScore: quizEarnedScore,
-          labOutput: labVal,
-          reflectionText: refVal
-        })
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload
       });
-    } catch (err) {}
+      if (resp.ok) {
+        const resJson = await resp.json().catch(() => null);
+        cloudSyncNote = resJson && resJson.status === "success"
+          ? `<div style="margin-top:8px; font-size:12.5px; color:var(--success);">☁️ บันทึกผลตรวจลง Google Sheets เรียบร้อยแล้ว</div>`
+          : `<div style="margin-top:8px; font-size:12.5px; color:var(--warning);">☁️ ส่งข้อมูลไปยัง Google Sheets แล้ว (ตรวจสอบสิทธิ์การ Deploy หากไม่พบแถวข้อมูล)</div>`;
+      } else {
+        throw new Error("HTTP " + resp.status);
+      }
+    } catch (err) {
+      try {
+        await fetch(gasWebAppUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: payload
+        });
+        cloudSyncNote = `<div style="margin-top:8px; font-size:12.5px; color:var(--brand);">☁️ ส่งข้อมูลไปยัง Google Sheets แล้ว (โหมด no-cors)</div>`;
+      } catch (err2) {
+        cloudSyncNote = `<div style="margin-top:8px; font-size:12.5px; color:var(--warning);">⚠️ บันทึกลงเครื่องแล้ว แต่ไม่สามารถเชื่อมต่อ Google Sheets ได้ในขณะนี้</div>`;
+      }
+    }
   }
+
+  const quizNote = keptHigherQuiz
+    ? ` <span style="font-size:12px; color:var(--muted);">(รักษาคะแนน Quiz สูงสุดเดิม)</span>`
+    : "";
 
   showModal(
     `🏆 ผลตรวจประเมินตามเกณฑ์ Rubric: ${activeStage.code}`,
     `
-      <div style="background: var(--surface-alt); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
-        <div>✅ <strong>1. คะแนนแบบทดสอบ 10 ข้อ:</strong> ${quizEarnedScore} / ${activeStage.isBoss ? 250 : 100} คะแนน</div>
-        <div>🛠️ <strong>2. คะแนน Practical Lab:</strong> ${grade.labScore} / ${grade.labMax} คะแนน (${grade.labLevelName})</div>
-        <div>💭 <strong>3. คะแนน Reflection:</strong> ${grade.refScore} / ${grade.refMax} คะแนน (${grade.refLevelName})</div>
-        <div style="margin-top: 6px; font-size: 13px; color: var(--muted);">
-          คำสำคัญที่ตรวจพบ: ${grade.matchedKws.length > 0 ? grade.matchedKws.join(", ") : "-"}
+      <div style="background: var(--surface-alt); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div>✅ <strong>1. คะแนนแบบทดสอบ 10 ข้อ:</strong> ${effectiveQuizScore} / ${activeStage.isBoss ? 250 : 100} คะแนน${quizNote}</div>
+        <div style="margin-top:4px;">🛠️ <strong>2. คะแนน Practical Lab:</strong> ${grade.labScore} / ${grade.labMax} คะแนน (${escapeHtml(grade.labLevelName)})</div>
+        <div style="margin-top:4px;">💭 <strong>3. คะแนน Reflection:</strong> ${grade.refScore} / ${grade.refMax} คะแนน (${escapeHtml(grade.refLevelName)})</div>
+        <div style="margin-top: 8px; font-size: 13px; color: var(--muted);">
+          คำสำคัญที่ตรวจพบใน Lab: ${grade.labMatchedKws.length > 0 ? escapeHtml(grade.labMatchedKws.join(", ")) : "-"}<br>
+          คำสำคัญที่ตรวจพบใน Reflection: ${grade.refStageKws.length > 0 ? escapeHtml(grade.refStageKws.join(", ")) : "-"}
         </div>
-        <hr style="border: none; border-top: 1px solid var(--border); margin: 8px 0;">
+        <hr style="border: none; border-top: 1px solid var(--border); margin: 10px 0;">
         <div style="font-size: 16px; color: var(--brand);">
           <strong>⭐ คะแนนรวมด่านนี้: ${totalStageScore} / ${maxStageScore} คะแนน</strong>
         </div>
+        <div style="font-size: 13px; color: var(--muted); margin-top: 4px;">
+          คะแนนสะสมรวมทั้งรายวิชา: <strong>${playerState.totalScore.toLocaleString()} / 5,000</strong>
+        </div>
+        ${cloudSyncNote}
       </div>
     `,
-    `<button class="btn btn-primary" onclick="closeModal(); backToMap();">กลับสู่แผนที่ &amp; ไปด่านถัดไป</button>`
+    `<button class="btn btn-primary" onclick="closeModal(); backToMap();">กลับสู่แผนที่ &amp; ไปด่านถัดไป</button>
+     <button class="btn btn-secondary" onclick="closeModal(); switchView('rubric');">ดูประวัติส่งงาน</button>`
   );
 }
 
@@ -1757,12 +2623,37 @@ function backToMap() {
 }
 
 // ============================================================================
-// ตารางแสดงประวัติการส่งงานและ Checklist ทั้ง 19 ด่าน
+// ตารางแสดงประวัติการส่งงาน ดูรายละเอียด ส่งออก CSV/JSON และ Checklist ทั้ง 19 ด่าน
 // ============================================================================
 function renderSubmissionsTable() {
-  const wrap = document.getElementById("submissions-table-wrap");
+  recomputeTotalScore();
   const subs = Object.values(playerState.submissions || {}).sort((a, b) => a.stageOrder - b.stageOrder);
+  const summaryGrid = document.getElementById("rubric-summary-grid");
+  const rank = getCourseRank(playerState.totalScore);
+  const avgPct = subs.length > 0
+    ? (subs.reduce((acc, s) => acc + (s.totalStageScore / (s.maxStageScore || 200)), 0) / subs.length * 100).toFixed(1)
+    : "0.0";
 
+  summaryGrid.innerHTML = `
+    <div class="summary-card">
+      <div class="label">ด่านที่ตรวจแล้ว</div>
+      <div class="value">${subs.length} / 19</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">คะแนนสะสมรวม</div>
+      <div class="value">${playerState.totalScore.toLocaleString()} / 5,000</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">ค่าเฉลี่ยต่อด่านที่ส่ง</div>
+      <div class="value">${avgPct}%</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">ระดับผลการประเมิน</div>
+      <div class="value" style="font-size: 16px;">${escapeHtml(rank.grade)}</div>
+    </div>
+  `;
+
+  const wrap = document.getElementById("submissions-table-wrap");
   if (subs.length === 0) {
     wrap.innerHTML = `<div style="padding: 20px; text-align: center; background: var(--surface-alt); border-radius: 8px; color: var(--muted);">ยังไม่มีประวัติการส่งงาน เริ่มทำแบบทดสอบ 10 ข้อ + Practical Lab + Reflection ในหน้าแผนที่ได้ทันที</div>`;
     return;
@@ -1770,14 +2661,20 @@ function renderSubmissionsTable() {
 
   let rowsHtml = "";
   subs.forEach(s => {
+    const st = ALL_STAGES.find(x => x.order === s.stageOrder);
+    const stageName = s.stageName || (st ? st.name : s.stageCode);
+    const quizMax = (st && st.isBoss) || s.maxStageScore === 500 ? 250 : 100;
     rowsHtml += `
       <tr>
-        <td><strong>${s.stageCode}</strong><br><span style="font-size:12px; color:var(--muted);">${s.stageName}</span></td>
-        <td>${s.quizScore}</td>
+        <td><strong>${escapeHtml(s.stageCode)}</strong><br><span style="font-size:12px; color:var(--muted);">${escapeHtml(stageName)}</span></td>
+        <td><strong>${s.quizScore}</strong>/${quizMax}</td>
         <td><strong>${s.labScore}/${s.labMax}</strong><br><span style="font-size:12px; color:var(--brand);">Level ${s.labLevel}</span></td>
         <td><strong>${s.refScore}/${s.refMax}</strong><br><span style="font-size:12px; color:var(--brand);">Level ${s.refLevel}</span></td>
         <td><strong style="color:var(--success);">${s.totalStageScore}/${s.maxStageScore}</strong></td>
-        <td><span style="font-size:12px;">${(s.matchedKeywords || []).join(", ") || "-"}</span></td>
+        <td><span style="font-size:12px;">${escapeHtml((s.matchedKeywords || []).join(", ") || "-")}</span></td>
+        <td>
+          <button class="btn btn-secondary btn-sm" onclick="viewSubmissionDetail(${s.stageOrder})">🔍 ดูคำตอบ</button>
+        </td>
       </tr>
     `;
   });
@@ -1792,11 +2689,127 @@ function renderSubmissionsTable() {
           <th>Reflection (Rubric)</th>
           <th>คะแนนรวม</th>
           <th>คำสำคัญที่ตรวจพบ</th>
+          <th>รายละเอียด</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
     </table>
   `;
+}
+
+function viewSubmissionDetail(stageOrder) {
+  const s = (playerState.submissions || {})[stageOrder];
+  if (!s) return;
+  const st = ALL_STAGES.find(x => x.order === stageOrder);
+  const stageName = s.stageName || (st ? st.name : s.stageCode);
+  showModal(
+    `📄 รายละเอียดการส่งงาน: ${s.stageCode}`,
+    `
+      <div style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+        <strong>${escapeHtml(stageName)}</strong><br>
+        ส่งเมื่อ: ${escapeHtml(s.timestamp || "-")} • คะแนนรวม: <strong style="color:var(--success);">${s.totalStageScore}/${s.maxStageScore}</strong>
+      </div>
+      <div style="font-weight:700; color:var(--brand);">🛠️ Practical Lab (${s.labScore}/${s.labMax} • Level ${s.labLevel})</div>
+      <div class="detail-pre">${escapeHtml(s.labText || "-")}</div>
+      <div style="font-weight:700; color:var(--brand);">💭 Reflection (${s.refScore}/${s.refMax} • Level ${s.refLevel})</div>
+      <div class="detail-pre">${escapeHtml(s.refText || "-")}</div>
+      <div style="font-size:12.5px; color:var(--muted);">
+        <strong>คำสำคัญที่ตรวจพบ:</strong> ${escapeHtml((s.matchedKeywords || []).join(", ") || "-")}
+      </div>
+    `,
+    `<button class="btn btn-primary" onclick="closeModal()">ปิด</button>`
+  );
+}
+
+function csvCell(val) {
+  const s = String(val == null ? "" : val).replace(/"/g, '""');
+  return `"${s}"`;
+}
+
+function exportSubmissionsCSV() {
+  const subs = Object.values(playerState.submissions || {}).sort((a, b) => a.stageOrder - b.stageOrder);
+  if (subs.length === 0) {
+    showBanner("⚠️ ยังไม่มีประวัติการส่งงานสำหรับส่งออกเป็น CSV");
+    return;
+  }
+  const playerName = document.getElementById("player-name").value.trim() || "CSAI_Student";
+  const header = ["PlayerName", "StageOrder", "StageCode", "StageName", "QuizScore", "LabScore", "LabLevel", "RefScore", "RefLevel", "TotalStageScore", "MaxStageScore", "MatchedKeywords", "LabText", "ReflectionText", "Timestamp"];
+  const rows = subs.map(s => [
+    playerName, s.stageOrder, s.stageCode, s.stageName || "",
+    s.quizScore, s.labScore, "Level " + s.labLevel,
+    s.refScore, "Level " + s.refLevel, s.totalStageScore, s.maxStageScore,
+    (s.matchedKeywords || []).join("; "), s.labText || "", s.refText || "", s.timestamp || ""
+  ]);
+  const csvContent = "\uFEFF" + [header, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `csai4603_rubric_${playerName.replace(/[^a-zA-Z0-9ก-๙_-]/g, "_")}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showBanner("📥 ส่งออกไฟล์รายงาน CSV เรียบร้อยแล้ว (เปิดใน Excel ได้ทันที)");
+}
+
+function exportSaveJSON() {
+  recomputeTotalScore();
+  const playerName = document.getElementById("player-name").value.trim() || "CSAI_Student";
+  const payload = {
+    version: "csai4603-v2",
+    exportedAt: new Date().toISOString(),
+    playerName: playerName,
+    playerState: playerState
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `csai4603_save_${playerName.replace(/[^a-zA-Z0-9ก-๙_-]/g, "_")}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showBanner("📦 สำรองไฟล์เซฟ JSON เรียบร้อยแล้ว");
+}
+
+function importSaveJSON(evt) {
+  const file = evt.target.files && evt.target.files[0];
+  evt.target.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ""));
+      const stateObj = parsed.playerState || parsed;
+      if (!stateObj || typeof stateObj.unlockedStage !== "number" || typeof stateObj.submissions !== "object") {
+        throw new Error("รูปแบบไฟล์เซฟไม่ถูกต้อง");
+      }
+      playerState = {
+        unlockedStage: Math.max(1, Math.min(20, Number(stateObj.unlockedStage))),
+        totalScore: Number(stateObj.totalScore || 0),
+        submissions: stateObj.submissions || {}
+      };
+      if (parsed.playerName) {
+        document.getElementById("player-name").value = parsed.playerName;
+        savePlayerNameLocal();
+      }
+      recomputeTotalScore();
+      saveLocalState();
+      renderMap();
+      renderSubmissionsTable();
+      showBanner("📤 นำเข้าไฟล์เซฟ JSON สำเร็จเรียบร้อยแล้ว!");
+    } catch (err) {
+      showBanner("⚠️ ไม่สามารถนำเข้าไฟล์ JSON ได้: รูปแบบข้อมูลไม่ถูกต้อง");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function printReport() {
+  switchView("rubric");
+  setTimeout(() => window.print(), 150);
 }
 
 function renderChecklistReferenceTable() {
@@ -1806,18 +2819,88 @@ function renderChecklistReferenceTable() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>ด่านที่ ${st.order}</td>
-      <td><strong>${st.code}</strong><br>${st.name}</td>
-      <td>${st.labPrompt}</td>
-      <td>${st.rubricKeywords.map(k => `<span class="kw-chip matched">${k}</span>`).join(" ")}</td>
+      <td><strong>${escapeHtml(st.code)}</strong><br>${escapeHtml(st.name)}</td>
+      <td>
+        <div><strong>🛠️ Lab:</strong> ${escapeHtml(st.labPrompt)}</div>
+        <div style="margin-top:6px; color:var(--muted);"><strong>💭 Reflection:</strong> ${escapeHtml(st.refPrompt)}</div>
+      </td>
+      <td>${st.rubricKeywords.map(k => `<span class="kw-chip matched">${escapeHtml(k)}</span>`).join(" ")}</td>
     `;
     tbody.appendChild(tr);
   });
 }
 
+// ============================================================================
+// การตั้งค่าและเชื่อมต่อ Google Apps Script
+// ============================================================================
+function setGasStatusBox(text, kind) {
+  const el = document.getElementById("gas-sync-status");
+  if (!el) return;
+  el.style.display = "block";
+  el.innerText = text;
+  if (kind === "ok") {
+    el.style.background = "var(--success-bg)";
+    el.style.borderColor = "var(--success)";
+    el.style.color = "var(--success)";
+  } else if (kind === "err") {
+    el.style.background = "var(--boss-bg)";
+    el.style.borderColor = "var(--boss)";
+    el.style.color = "var(--boss)";
+  } else {
+    el.style.background = "#EDF4FC";
+    el.style.borderColor = "var(--brand)";
+    el.style.color = "var(--brand)";
+  }
+}
+
 function saveGasUrlConfig() {
-  gasWebAppUrl = document.getElementById("gas-url").value.trim();
+  const raw = document.getElementById("gas-url").value.trim();
+  if (raw && !/^https?:\/\//i.test(raw)) {
+    setGasStatusBox("⚠️ กรุณากรอก URL ที่ขึ้นต้นด้วย https:// ให้ถูกต้อง", "err");
+    return;
+  }
+  gasWebAppUrl = raw;
   try { localStorage.setItem("csai4603_gas_url", gasWebAppUrl); } catch (e) {}
-  showBanner("☁️ บันทึก Google Apps Script Web App URL เรียบร้อยแล้ว");
+  showBanner(gasWebAppUrl ? "☁️ บันทึก Google Apps Script Web App URL เรียบร้อยแล้ว" : "ℹ️ ล้างการตั้งค่า Web App URL แล้ว (ใช้งานโหมดออฟไลน์ในเบราว์เซอร์)");
+  setGasStatusBox(gasWebAppUrl ? "✅ บันทึก URL แล้ว กดปุ่ม \"ทดสอบการเชื่อมต่อ\" เพื่อตรวจสอบ Web App" : "ℹ️ ปิดการซิงค์คลาวด์แล้ว ระบบจะบันทึกในเครื่องอัตโนมัติ", "info");
+}
+
+async function testGasConnection() {
+  const url = document.getElementById("gas-url").value.trim() || gasWebAppUrl;
+  if (!url || !/^https?:\/\//i.test(url)) {
+    setGasStatusBox("⚠️ กรุณาวาง Web App URL ก่อนกดทดสอบการเชื่อมต่อ", "err");
+    return;
+  }
+  setGasStatusBox("⏳ กำลังทดสอบการเชื่อมต่อกับ Google Apps Script...", "info");
+  try {
+    const res = await fetch(`${url}?action=ping`);
+    const data = await res.json();
+    if (data && data.status === "ok") {
+      gasWebAppUrl = url;
+      try { localStorage.setItem("csai4603_gas_url", gasWebAppUrl); } catch (e) {}
+      setGasStatusBox(`✅ เชื่อมต่อสำเร็จ! (${data.message} • รองรับครบ ${data.stages || 19} ด่าน)`, "ok");
+    } else {
+      setGasStatusBox("⚠️ ตอบกลับจากเซิร์ฟเวอร์ไม่ตรงรูปแบบ (โปรดตรวจสอบว่าคัดลอก Code.gs เวอร์ชันล่าสุดและ Deploy เป็น Web App แล้ว)", "err");
+    }
+  } catch (err) {
+    setGasStatusBox("❌ ไม่สามารถเชื่อมต่อได้ (โปรดตรวจสอบ URL และการตั้งค่า Who has access: Anyone)", "err");
+  }
+}
+
+async function copyCodeGs() {
+  const codeText = document.getElementById("code-gs-block").textContent || "";
+  try {
+    await navigator.clipboard.writeText(codeText);
+    showBanner("📋 คัดลอกโค้ด Code.gs ลงคลิปบอร์ดเรียบร้อยแล้ว!");
+  } catch (err) {
+    const ta = document.createElement("textarea");
+    ta.value = codeText;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showBanner("📋 คัดลอกโค้ด Code.gs เรียบร้อยแล้ว!");
+  }
 }
 
 async function loadFromCloud() {
@@ -1826,23 +2909,69 @@ async function loadFromCloud() {
     showBanner("⚠️ กรุณากรอกรหัสนักศึกษาหรือชื่อผู้เรียนก่อนกดโหลดเซฟ");
     return;
   }
+  savePlayerNameLocal();
   if (!gasWebAppUrl || !gasWebAppUrl.startsWith("http")) {
-    showBanner("💾 โหลดข้อมูลจากเบราว์เซอร์เรียบร้อย (หากต้องการซิงค์ Google Sheets ให้ใส่ Web App URL ในแท็บโค้ด Google Apps Script)");
+    showBanner("💾 โหลดข้อมูลจากเบราว์เซอร์เรียบร้อย (หากต้องการซิงค์ Google Sheets ให้ตั้งค่า Web App URL ในแท็บสำหรับผู้สอน)");
     renderMap();
     return;
   }
+  showBanner(`⏳ กำลังโหลดข้อมูลของ ${playerName} จาก Google Sheets...`);
   try {
     const res = await fetch(`${gasWebAppUrl}?action=loadPlayer&playerName=${encodeURIComponent(playerName)}`);
     const data = await res.json();
-    if (data && data.unlockedStage) {
-      playerState.unlockedStage = Number(data.unlockedStage);
+    if (data && data.status === "success") {
+      playerState.unlockedStage = Math.max(playerState.unlockedStage, Number(data.unlockedStage || 1));
+      if (data.submissions && typeof data.submissions === "object") {
+        playerState.submissions = playerState.submissions || {};
+        Object.keys(data.submissions).forEach(orderKey => {
+          const cloudSub = data.submissions[orderKey];
+          const st = ALL_STAGES.find(x => x.order === Number(orderKey));
+          if (st && !cloudSub.stageName) cloudSub.stageName = st.name;
+          const localSub = playerState.submissions[orderKey];
+          if (!localSub || Number(cloudSub.totalStageScore || 0) >= Number(localSub.totalStageScore || 0)) {
+            playerState.submissions[orderKey] = cloudSub;
+          }
+        });
+      }
+      recomputeTotalScore();
+      saveLocalState();
       renderMap();
-      showBanner(`☁️ โหลดข้อมูลของ ${playerName} สำเร็จ!`);
+      renderSubmissionsTable();
+      showBanner(`☁️ โหลดข้อมูลของ ${playerName} สำเร็จ! (เปิดถึงด่าน ${Math.min(playerState.unlockedStage, 19)}/19 • ${playerState.totalScore.toLocaleString()} คะแนน)`);
+    } else if (data && data.status === "not_found") {
+      showBanner(`ℹ️ ยังไม่พบประวัติของ "${playerName}" ใน Google Sheets ใช้ข้อมูลเซฟในเครื่องแทน`);
+    } else {
+      showBanner("⚠️ เซิร์ฟเวอร์ตอบกลับผิดปกติ ใช้ข้อมูลเซฟในเครื่องแทน");
     }
   } catch (e) {
     showBanner("⚠️ ไม่สามารถดึงข้อมูลจาก URL ที่ระบุได้ ใช้ข้อมูลเซฟในเครื่องแทน");
   }
 }
+
+// คีย์ลัดสำหรับ Modal และแบบทดสอบเฟส 1
+document.addEventListener("keydown", (evt) => {
+  const modalOpen = document.getElementById("app-modal").style.display === "flex";
+  if (modalOpen) {
+    if (evt.key === "Escape" && !modalLocked) closeModal();
+    return;
+  }
+  const inStage = document.getElementById("view-stage").style.display === "block";
+  if (!inStage || currentPhase !== 1) return;
+  const tag = (evt.target && evt.target.tagName) ? evt.target.tagName.toUpperCase() : "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+  if (["1", "2", "3", "4"].includes(evt.key) && !answeredCurrentQ) {
+    const idx = Number(evt.key) - 1;
+    const btn = document.querySelector(`#q-choices .choice-btn[data-choice-idx="${idx}"]`);
+    if (btn && !btn.disabled) btn.click();
+  } else if (evt.key === "Enter" && answeredCurrentQ) {
+    const nextBtn = document.getElementById("btn-next-q");
+    if (nextBtn && nextBtn.style.display !== "none") {
+      evt.preventDefault();
+      nextQuestion();
+    }
+  }
+});
 
 (function initApp() {
   try {
@@ -1853,12 +2982,25 @@ async function loadFromCloud() {
         playerState = parsed;
       }
     }
+    const savedDrafts = localStorage.getItem("csai4603_drafts");
+    if (savedDrafts) {
+      const parsedDrafts = JSON.parse(savedDrafts);
+      if (parsedDrafts && typeof parsedDrafts === "object") {
+        stageDrafts = parsedDrafts;
+      }
+    }
+    const savedName = localStorage.getItem("csai4603_player_name");
+    if (savedName) {
+      document.getElementById("player-name").value = savedName;
+    }
     const savedUrl = localStorage.getItem("csai4603_gas_url");
     if (savedUrl) {
       gasWebAppUrl = savedUrl;
       document.getElementById("gas-url").value = savedUrl;
     }
   } catch (e) {}
+
+  document.getElementById("code-gs-block").textContent = generateCodeGsSource();
   renderChecklistReferenceTable();
   renderMap();
 })();
