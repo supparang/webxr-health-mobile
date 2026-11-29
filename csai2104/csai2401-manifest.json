@@ -1,53 +1,45 @@
 {
   "course": "CSAI2401",
-  "source": "CSAI2401_FINAL_TEACHING_MASTER_v4_THAI_DOMINANT_CLASSROOM_EDITION",
+  "title": "วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์ (Software Engineering for Artificial Intelligence)",
+  "source": "CSAI2401_8_Chapters_O01 + CRU-OBE3_16_Weeks (Appendix A.3 15-Week Learning Plan)",
   "entry": "csai2104/learning-lab.html",
-  "weeks": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    11,
-    12,
-    13,
-    14,
-    15
+  "missionControl": "csai2104/index.html",
+  "weeklyParts": [
+    "quiz",
+    "lab",
+    "reflection"
   ],
+  "quizPolicy": {
+    "bankPerWeek": 10,
+    "totalBankQuestions": 150,
+    "drawPerAttempt": 5,
+    "passScore": 4,
+    "randomMode": "per-student-per-attempt",
+    "shuffleQuestions": true,
+    "shuffleOptions": true,
+    "prioritizeUnseenOnRetry": true
+  },
+  "weeks": [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+  ],
+  "obeScheduleNote": "แผนการเรียนรู้ 15 สัปดาห์ตามภาคผนวก ก.4 ของตำรา CSAI2401 (สอดคล้อง CRU-OBE3 16 สัปดาห์ โดยสัปดาห์ที่ 8 ของภาคการศึกษาเป็นการสอบกลางภาค และสัปดาห์ที่ 16 เป็นการสอบปลายภาค)",
   "bossGates": [
     {
       "week": 5,
-      "label": "Quality Gate",
-      "requires": [
-        "w1-w5 evidence"
-      ]
+      "label": "Quality & Requirements Gate",
+      "requires": ["w1", "w2", "w3", "w4"]
     },
     {
       "week": 10,
-      "label": "Evidence-based Debugging Gate",
-      "requires": [
-        "w6",
-        "w7",
-        "w8",
-        "w9"
-      ]
+      "label": "Evidence-based Testing & Seeded Random Gate (CLO5)",
+      "requires": ["w6", "w7", "w8", "w9"]
     },
     {
       "week": 15,
-      "label": "Release Readiness Gate",
-      "requires": [
-        "w10",
-        "w11",
-        "w12",
-        "w13",
-        "w14"
-      ]
+      "label": "Release Readiness & Integrated Portfolio Gate (CLO1–CLO6)",
+      "requires": ["w10", "w11", "w12", "w13", "w14"]
     }
   ],
-  "storageSchema": "csai2401_progress_v3"
+  "storageSchema": "csai2401_progress_v3",
+  "schemaVersion": 4
 }

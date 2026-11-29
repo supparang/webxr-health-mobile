@@ -31,10 +31,14 @@
       read(value) { return String(value || '').toLowerCase() === 'cleared'; },
     },
     {
+      id: 'w4', label: 'W4', title: 'Stakeholder Chaos', key: 'csai2104_w4',
+      href: 'learning-lab.html?week=4',
+      read(value) { return String(value || '').toLowerCase() === 'cleared'; },
+    },
+    {
       id: 'w5', label: 'W5', title: 'Hidden Requirement', key: 'csai2104_w5',
       href: 'learning-lab.html?week=5',
       read(value) { return String(value || '').toLowerCase() === 'cleared'; },
-      note: 'W4 stakeholder work is retained as a supplementary legacy activity.',
     },
     {
       id: 'b1', label: 'B1', title: 'False Success Gate', key: 'csai2104_b1_cleared',

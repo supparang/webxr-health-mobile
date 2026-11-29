@@ -1,15 +1,1059 @@
 <!doctype html>
 <html lang="th">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CSAI2401 Learning Lab</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CSAI2401 Learning Lab — 15-Week Quiz · Lab · Reflection</title>
+<link rel="stylesheet" href="./legacy-bridge.css">
 <style>
-:root{--bg:#07111f;--panel:#0d1b2d;--line:#294866;--text:#eef7ff;--muted:#9fb2c8;--accent:#70a5ff;--ok:#42d392;--warn:#ffd166;--bad:#ff7b7b}*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#07111f,#102a43);color:var(--text);font-family:system-ui,-apple-system,sans-serif;min-height:100vh}.shell{max-width:1040px;margin:auto;padding:14px}.top,.toolbar,.actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.brand h1{font-size:clamp(24px,5vw,42px);margin:0}.muted{color:var(--muted)}.pill,.panel,.weekCard,.scenario,.step{border:1px solid var(--line);border-radius:16px;background:rgba(13,27,45,.95)}.pill{padding:8px 11px;font-size:13px}.panel{padding:15px;margin-top:12px}.map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}.weekCard{padding:10px;min-height:82px;color:var(--text);text-align:left;cursor:pointer}.weekCard.locked{opacity:.5;cursor:not-allowed}.weekCard.completed{border-color:var(--ok);background:#0d2b23}.weekCard.active{border-color:var(--warn);box-shadow:0 0 0 2px #ffd16622}.weekNo{font-size:12px;color:var(--muted);letter-spacing:.08em}.scenarioGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.scenario{padding:13px;cursor:pointer}.scenario.selected{border-color:var(--warn);box-shadow:0 0 0 2px #ffd16622}.scenario h3{margin:2px 0 7px}.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:5px 8px;font-size:12px;margin:3px;color:var(--muted)}button{border:0;border-radius:11px;padding:11px 14px;font-weight:800;background:var(--accent);color:#06101d;cursor:pointer}button.secondary{background:#17283e;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.4;cursor:not-allowed}.step{padding:15px}.option{display:block;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:9px;cursor:pointer;background:#10243a}.option.selected{border-color:var(--warn);background:#292416}.option input{margin-right:8px}.evidence{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.evidence label{border:1px solid var(--line);border-radius:999px;padding:7px 10px;font-size:13px;cursor:pointer}.feedback{padding:11px;border-radius:11px;margin-top:10px;background:#17233a}.feedback.ok{background:#0d2b23;color:#aaf2d2}.feedback.bad{background:#30171c;color:#ffd1d6}.field{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:#07111f;color:var(--text);margin-top:6px}@media(max-width:700px){.map{grid-template-columns:repeat(3,1fr)}.scenarioGrid{grid-template-columns:1fr}}@media(max-width:420px){.map{grid-template-columns:repeat(2,1fr)}}
-</style></head>
-<body><main class="shell"><header class="top"><div class="brand"><div class="muted">CSAI2401 · วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์</div><h1>Learning Lab</h1><div class="muted">Need → Requirement → Design → Test → Release → Change</div></div><div class="toolbar"><span class="pill">ผ่านแล้ว <b id="done">0</b>/15</span><span class="pill">สถานะ <b id="currentStatus">—</b></span></div></header><section class="panel"><div class="toolbar"><div><b>แผนที่การเรียนรู้ 15 สัปดาห์</b><div class="muted" id="gateText">แต่ละสัปดาห์ต้องบันทึกผลสำเร็จหลังตรวจสอบ storage แล้ว</div></div><button class="secondary" id="sync">ตรวจสอบความคืบหน้า</button></div><div class="map" id="map"></div></section><section class="panel" id="missionPanel"><div class="muted">กำลังโหลดภารกิจ…</div></section></main>
-<script src="./core.js"></script><script src="./curriculum.js"></script><script src="./legacy-bridge.js"></script>
+:root{
+  --bg:#07111f;--bg2:#0d2137;--panel:rgba(13,27,45,.95);--panel2:#10243a;
+  --line:#284664;--text:#eef7ff;--muted:#9fb4cb;--accent:#70a5ff;
+  --ok:#42d392;--okbg:#0d2b23;--warn:#ffd166;--warnbg:#2d2412;
+  --bad:#ff7b7b;--badbg:#30171c;--boss:#c084fc;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;color:var(--text);min-height:100vh;
+  background:radial-gradient(circle at top right,#143152 0%,var(--bg) 52%,#050c17 100%);
+  font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;line-height:1.5;
+}
+a{color:var(--warn)}
+.shell{max-width:1120px;margin:auto;padding:14px 14px 48px}
+.top,.toolbar,.actions,.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand h1{font-size:clamp(22px,4.5vw,38px);margin:2px 0;letter-spacing:-.02em}
+.muted{color:var(--muted);font-size:14px}
+.small{font-size:12px;color:var(--muted)}
+.pill,.panel,.weekCard,.scenario,.card{
+  border:1px solid var(--line);border-radius:16px;background:var(--panel);
+}
+.pill{padding:7px 12px;font-size:13px;background:#0e2036}
+.panel{padding:16px;margin-top:12px}
+.card{padding:14px;background:var(--panel2);margin-top:10px}
+.map{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+.weekCard{
+  padding:10px;min-height:104px;color:var(--text);text-align:left;cursor:pointer;
+  display:flex;flex-direction:column;justify-content:space-between;transition:border-color .15s,transform .15s;
+}
+.weekCard:hover:not(:disabled){border-color:var(--accent);transform:translateY(-1px)}
+.weekCard.locked{opacity:.48;cursor:not-allowed}
+.weekCard.completed{border-color:var(--ok);background:var(--okbg)}
+.weekCard.active{border-color:var(--warn);box-shadow:0 0 0 2px #ffd16633}
+.weekCard.boss{border-style:solid;box-shadow:inset 0 0 0 1px #c084fc44}
+.weekNo{font-size:11px;color:var(--muted);letter-spacing:.06em;font-weight:700}
+.weekTitle{font-size:13px;font-weight:700;margin:4px 0;line-height:1.3}
+.partDots{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.dot{
+  font-size:11px;font-weight:800;padding:2px 6px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);background:#081523;
+}
+.dot.done{border-color:var(--ok);color:#a7f3d0;background:#0d382a}
+.dot.bossTag{border-color:var(--boss);color:#e9d5ff;background:#241338}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.tabBtn{
+  padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d1f35;
+  color:var(--text);font-weight:800;cursor:pointer;text-align:left;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.tabBtn.active{border-color:var(--warn);background:#251f10;color:#fff7d6}
+.tabBtn.done{border-color:var(--ok)}
+.badge{
+  display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:800;
+  border:1px solid var(--line);color:var(--muted);background:#081523;
+}
+.badge.ok{border-color:var(--ok);color:#a7f3d0;background:var(--okbg)}
+.badge.warn{border-color:var(--warn);color:#ffe599;background:var(--warnbg)}
+.badge.bad{border-color:var(--bad);color:#ffc7cc;background:var(--badbg)}
+.badge.boss{border-color:var(--boss);color:#e9d5ff;background:#241338}
+.scenarioGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+.scenario{padding:14px;cursor:pointer;transition:border-color .15s}
+.scenario.selected{border-color:var(--warn);box-shadow:0 0 0 2px #ffd16633;background:#192638}
+.scenario h3{margin:2px 0 6px;font-size:16px}
+.tag{
+  display:inline-block;border:1px solid var(--line);border-radius:999px;
+  padding:4px 9px;font-size:12px;margin:3px 4px 0 0;color:var(--muted);background:#081523;
+}
+button{
+  border:0;border-radius:11px;padding:10px 14px;font-weight:800;font-size:14px;
+  background:var(--accent);color:#06101d;cursor:pointer;
+}
+button.secondary{background:#17283e;color:var(--text);border:1px solid var(--line)}
+button.good{background:var(--ok);color:#041a12}
+button.warnBtn{background:var(--warn);color:#1f1604}
+button:disabled{opacity:.42;cursor:not-allowed}
+.qBlock{padding:14px;border:1px solid var(--line);border-radius:14px;background:#0b1a2d;margin-top:10px}
+.option{
+  display:block;border:1px solid var(--line);border-radius:11px;padding:11px 12px;
+  margin-top:8px;cursor:pointer;background:#10243a;
+}
+.option.selected{border-color:var(--warn);background:#292416}
+.option.correctOpt{border-color:var(--ok);background:#0d2b23}
+.option.wrongOpt{border-color:var(--bad);background:#30171c}
+.option input{margin-right:8px}
+.evidenceGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.evCard{padding:10px;border:1px solid var(--line);border-radius:12px;background:#081523;font-size:13px}
+.evidenceChecks{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.evidenceChecks label{
+  border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-size:13px;
+  cursor:pointer;background:#081523;
+}
+.feedback{padding:12px;border-radius:12px;margin-top:10px;background:#17233a;border:1px solid var(--line)}
+.feedback.ok{background:var(--okbg);border-color:var(--ok);color:#bdf6dc}
+.feedback.bad{background:var(--badbg);border-color:var(--bad);color:#ffd1d6}
+.feedback.warn{background:var(--warnbg);border-color:var(--warn);color:#ffeab0}
+.field,select,input[type=text],input[type=number]{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+  background:#07111f;color:var(--text);margin-top:6px;font:inherit;
+}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.codeBox{
+  margin-top:10px;padding:10px 12px;border-radius:10px;background:#050b14;
+  border:1px solid var(--line);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12.5px;white-space:pre-wrap;color:#cde4ff;max-height:240px;overflow:auto;
+}
+.toolBox{
+  margin-top:12px;padding:14px;border-radius:14px;
+  border:1px solid #3c6996;background:linear-gradient(160deg,#0c2138,#091627);
+}
+dialog{
+  width:min(520px,94vw);border:1px solid var(--line);border-radius:16px;
+  background:#0b192b;color:var(--text);padding:18px;
+}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+@media(max-width:860px){.map{grid-template-columns:repeat(3,1fr)}.evidenceGrid,.grid3{grid-template-columns:1fr}}
+@media(max-width:640px){.tabs,.scenarioGrid,.grid2{grid-template-columns:1fr}}
+@media(max-width:440px){.map{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="brand">
+      <div class="muted">CSAI2401 · วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์ (CRU-OBE3 · 15 สัปดาห์)</div>
+      <h1>CSAI2401 Learning Lab</h1>
+      <div class="muted">ครบ 3 ส่วนทุกสัปดาห์: <b>Quiz</b> → <b>Lab &amp; Artifact</b> → <b>Reflection (Exit Ticket 3 ประโยค)</b></div>
+    </div>
+    <div class="toolbar">
+      <span class="pill">ผ่านแล้ว <b id="doneWeeks">0</b>/15 สัปดาห์</span>
+      <span class="pill">ความคืบหน้า <b id="doneParts">0</b>/45 ส่วน</span>
+      <button class="secondary" id="profileBtn">👤 ข้อมูลผู้เรียน</button>
+      <button class="secondary" id="exportJsonBtn">⬇ JSON</button>
+      <button class="secondary" id="exportCsvBtn">⬇ CSV</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div>
+        <b>แผนที่การเรียนรู้ 15 สัปดาห์ (W1–W15)</b>
+        <div class="muted" id="gateText">แต่ละสัปดาห์จะถือว่า “ผ่าน” และปลดล็อกสัปดาห์ถัดไปเมื่อบันทึกครบทั้ง Quiz + Lab + Reflection และผ่าน read-back verification</div>
+      </div>
+      <div class="actions">
+        <a class="pill" href="./" style="text-decoration:none">← Mission Control</a>
+        <button class="secondary" id="syncBtn">🔄 ตรวจความคืบหน้า / Legacy</button>
+      </div>
+    </div>
+    <div class="map" id="map"></div>
+  </section>
+
+  <section class="panel" id="missionPanel">
+    <div class="muted">กำลังโหลดภารกิจ…</div>
+  </section>
+</main>
+
+<dialog id="profileDlg">
+  <h2 style="margin-top:0">ข้อมูลผู้เรียนสำหรับแนบใน Portfolio</h2>
+  <p class="muted">ข้อมูลนี้เก็บไว้เฉพาะในเบราว์เซอร์ของผู้เรียน เพื่อแสดงบนไฟล์ Export JSON / CSV สำหรับส่งอาจารย์</p>
+  <label class="small">รหัสนักศึกษา<input id="pStudentId" type="text" placeholder="เช่น 6712345678"></label>
+  <label class="small" style="display:block;margin-top:8px">ชื่อ-สกุล<input id="pName" type="text" placeholder="เช่น นางสาวสมใจ วิศวกรรม"></label>
+  <label class="small" style="display:block;margin-top:8px">กลุ่มเรียน (Section)<input id="pSection" type="text" placeholder="เช่น Sec 01"></label>
+  <div class="actions" style="margin-top:14px">
+    <button id="saveProfileBtn" class="good">บันทึกข้อมูล</button>
+    <button id="closeProfileBtn" class="secondary">ปิด</button>
+  </div>
+</dialog>
+
+<script src="./core.js"></script>
+<script src="./curriculum.js"></script>
+<script src="./legacy-bridge.js"></script>
 <script>
-(function(){'use strict';const $=id=>document.getElementById(id);const params=new URLSearchParams(location.search);let week=Math.max(1,Math.min(15,Number(params.get('week')||1)));let data,scenario,attempt,step=0,total=0,selected=null;function state(){return CSAICore.load()}function stat(n){return CSAICore.status(n,state())}function renderMap(){const s=state(),done=Object.values(s.weeks).filter(x=>x&&x.status==='completed').length;$('done').textContent=done;$('map').innerHTML='';for(let n=1;n<=15;n++){const d=CSAICurriculum.weeks.find(x=>x.week===n),b=document.createElement('button');b.className='weekCard '+(stat(n)==='completed'?'completed ': '')+(n===week?'active ':'')+(stat(n)==='locked'?'locked':'');b.disabled=stat(n)==='locked';b.innerHTML='<span class="weekNo">W'+n+' · '+stat(n).toUpperCase()+'</span><br><b>'+((d&&d.title)||'สัปดาห์ที่ '+n)+'</b><br><small>'+((d&&d.artifact)||'')+'</small>';b.onclick=()=>{week=n;history.replaceState(null,'','?week='+n);render()};$('map').appendChild(b)}$('currentStatus').textContent=stat(week).toUpperCase();$('gateText').textContent=week===10?'Boss Gate: ต้องผ่าน W6–W9 และส่งหลักฐานก่อน':week===15?'Final Gate: ต้องผ่าน W10–W14 พร้อม dossier':'ผลสำเร็จจะแสดงหลัง read-back verification เท่านั้น'}function render(){data=CSAICurriculum.weeks.find(x=>x.week===week);renderMap();if(!data){$('missionPanel').innerHTML='<div class="feedback bad">ไม่พบข้อมูลสัปดาห์นี้</div>';return}if(stat(week)==='locked'){const req=CSAICore.prerequisites(week);$('missionPanel').innerHTML='<h2>สัปดาห์ที่ '+week+' ยังล็อกอยู่</h2><p class="muted">ต้องผ่าน '+req.map(x=>'W'+x).join(', ')+' ก่อน แล้วกลับมาเริ่มด่านนี้</p>';return}renderScenarios()}function renderScenarios(){scenario=null;attempt=null;step=0;total=0;selected=null;$('missionPanel').innerHTML='<div class="weekNo">W'+week+' · '+data.chapter+'</div><h2>'+data.title+'</h2><p>'+data.summary+'</p><p><b>ชิ้นงาน:</b> '+data.artifact+'</p><div class="scenarioGrid" id="scenarios">'+data.scenarios.map((x,i)=>'<article class="scenario" data-i="'+i+'"><h3>'+x.title+'</h3><p>'+x.brief+'</p>'+(x.evidence||[]).slice(0,3).map(e=>'<span class="tag">'+e.id+': '+e.label+'</span>').join('')+'</article>').join('')+'</div><div class="actions" style="margin-top:12px"><button id="start" disabled>เริ่มภารกิจ</button><a class="muted" href="./">กลับ Mission Control</a></div>';document.querySelectorAll('.scenario').forEach(card=>card.onclick=()=>{document.querySelectorAll('.scenario').forEach(c=>c.classList.remove('selected'));card.classList.add('selected');scenario=data.scenarios[Number(card.dataset.i)];$('start').disabled=false});$('start').onclick=startScenario}function startScenario(){const r=CSAICore.begin(week,scenario.id);if(!r.ok){render();return}attempt=r.challengeId;step=0;total=0;renderStep()}function renderStep(){const s=scenario.steps[step];selected=null;$('missionPanel').innerHTML='<div class="weekNo">W'+week+' · STEP '+(step+1)+'/'+scenario.steps.length+'</div><h2>'+scenario.title+'</h2><div class="step"><p><b>'+s.prompt+'</b></p><div id="options">'+s.options.map(o=>'<label class="option"><input type="radio" name="answer" value="'+o.id+'"> '+o.label+'</label>').join('')+'</div><p class="muted">เลือก evidence ที่ใช้สนับสนุนการตัดสินใจ</p><div class="evidence">'+(scenario.evidence||[]).map(e=>'<label><input type="checkbox" value="'+e.id+'"> '+e.id+'</label>').join('')+'</div><label class="muted" style="display:block;margin-top:10px">ข้อจำกัดหรือ residual risk<textarea id="limitation" class="field" rows="2" placeholder="ระบุสิ่งที่ยังไม่พิสูจน์หรือความเสี่ยงที่เหลือ"></textarea></label><div class="actions" style="margin-top:12px"><button id="submitStep">บันทึก step แบบตรวจสอบแล้ว</button><button class="secondary" id="cancel">ยกเลิก attempt</button></div><div id="feedback"></div></div>';$('options').querySelectorAll('.option').forEach(x=>x.onclick=()=>{$('options').querySelectorAll('.option').forEach(y=>y.classList.remove('selected'));x.classList.add('selected')});$('submitStep').onclick=submit;$('cancel').onclick=()=>render()}function submit(){const radio=document.querySelector('input[name=answer]:checked'),ev=[...document.querySelectorAll('.evidence input:checked')].map(x=>x.value),lim=$('limitation').value.trim();if(!radio||!ev.length||!lim){$('feedback').className='feedback bad';$('feedback').textContent='ต้องเลือกคำตอบ, evidence และ limitation ก่อนบันทึก';return}const opt=scenario.steps[step].options.find(x=>x.id===radio.value);const r=CSAICore.submitStep(week,attempt,step,opt.id,opt.score,ev.concat(lim?['limitation:'+lim]:[]));if(!r.ok){$('feedback').className='feedback bad';$('feedback').textContent='ยังบันทึกไม่ได้: '+r.reason;return}total+=opt.score;step++;if(step<scenario.steps.length){$('feedback').className='feedback ok';$('feedback').textContent='บันทึก step แล้ว กำลังไปยัง step ถัดไป…';setTimeout(renderStep,350)}else{const f=CSAICore.finish(week,attempt,total,data.artifact);if(!f.ok||!f.passed){$('feedback').className='feedback bad';$('feedback').textContent=f.reason==='pending-save'?'ยังยืนยันการบันทึกไม่ได้ จึงยังไม่ปลดล็อกสัปดาห์ถัดไป':'ยังไม่ผ่านเกณฑ์ evidence/เหตุผล ลอง scenario ใหม่';return}$('missionPanel').innerHTML='<div class="feedback ok"><h2>ผ่าน W'+week+' แล้ว</h2><p>บันทึก '+data.artifact+' และตรวจสอบ storage สำเร็จ</p><p>คะแนน '+total+'/'+(scenario.steps.length*2)+' · สัปดาห์ถัดไปถูกปลดล็อก</p><button id="next">ไปสัปดาห์ถัดไป</button></div>';$('next').onclick=()=>{if(week<15){week++;history.replaceState(null,'','?week='+week);render()}else render()};renderMap()}}$('sync').onclick=()=>{if(window.CSABILegacy&&CSABILegacy.sync)CSABILegacy.sync();render()};if(window.CSABILegacy&&CSABILegacy.sync)CSABILegacy.sync();render()})();
-</script></body></html>
+(function () {
+  'use strict';
 
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
+  const params = new URLSearchParams(location.search);
+  let week = Math.max(1, Math.min(15, Number(params.get('week') || 1) || 1));
+  let activeTab = ['quiz', 'lab', 'reflection'].includes(params.get('tab')) ? params.get('tab') : 'quiz';
+  let activeScenarioId = null;
+  let lastStepFeedback = null;
+  let lastQuizResult = null;
+
+  if (!window.CSAICore || !window.CSAICurriculum) {
+    $('missionPanel').innerHTML = '<div class="feedback bad">โหลดโมดูล core.js หรือ curriculum.js ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ</div>';
+    return;
+  }
+
+  const validation = CSAICurriculum.validate();
+  if (!validation.ok) {
+    $('missionPanel').innerHTML = '<div class="feedback bad">ข้อมูลหลักสูตรไม่ผ่านการตรวจสอบ: ' + esc(validation.errors.join('; ')) + '</div>';
+    return;
+  }
+
+  function getState() {
+    return CSAICore.load();
+  }
+
+  function getWeekData(n) {
+    return CSAICurriculum.byWeek[n] || CSAICurriculum.weeks.find((w) => w.week === n);
+  }
+
+  function updateUrl() {
+    try {
+      history.replaceState(null, '', '?week=' + week + '&tab=' + activeTab);
+    } catch (_) {}
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderHeader() {
+    const st = getState();
+    const sum = CSAICore.summary(st);
+    $('doneWeeks').textContent = sum.completedWeeks;
+    $('doneParts').textContent = sum.completedParts;
+    const p = st.profile || {};
+    $('profileBtn').textContent = p.studentId || p.name
+      ? '👤 ' + (p.studentId || p.name)
+      : '👤 ข้อมูลผู้เรียน';
+  }
+
+  function renderMap() {
+    const st = getState();
+    renderHeader();
+    const map = $('map');
+    map.innerHTML = '';
+
+    for (let n = 1; n <= 15; n++) {
+      const d = getWeekData(n);
+      const stName = CSAICore.status(n, st);
+      const ps = CSAICore.partStatus(n, st);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'weekCard ' +
+        (stName === 'completed' ? 'completed ' : '') +
+        (n === week ? 'active ' : '') +
+        (stName === 'locked' ? 'locked ' : '') +
+        (d && d.bossGate ? 'boss' : '');
+      btn.disabled = stName === 'locked';
+      btn.innerHTML =
+        '<div>' +
+          '<div class="weekNo">W' + n + ' · ' + esc(stName.toUpperCase()) + '</div>' +
+          '<div class="weekTitle">' + esc((d && d.title) || ('สัปดาห์ที่ ' + n)) + '</div>' +
+        '</div>' +
+        '<div class="partDots">' +
+          '<span class="dot' + (ps.quiz ? ' done' : '') + '">Q' + (ps.quiz ? '✓' : '') + '</span>' +
+          '<span class="dot' + (ps.lab ? ' done' : '') + '">L' + (ps.lab ? '✓' : '') + '</span>' +
+          '<span class="dot' + (ps.reflection ? ' done' : '') + '">R' + (ps.reflection ? '✓' : '') + '</span>' +
+          (d && d.bossGate ? '<span class="dot bossTag">GATE</span>' : '') +
+        '</div>';
+      btn.onclick = () => {
+        week = n;
+        activeScenarioId = null;
+        lastStepFeedback = null;
+        lastQuizResult = null;
+        // Default to first incomplete part when jumping to a week
+        const nextPs = CSAICore.partStatus(n, getState());
+        activeTab = !nextPs.quiz ? 'quiz' : !nextPs.lab ? 'lab' : 'reflection';
+        updateUrl();
+        render();
+      };
+      map.appendChild(btn);
+    }
+
+    $('gateText').textContent =
+      week === 5
+        ? 'Quality Gate (W5): ต้องผ่าน W1–W4 ครบ 3 ส่วนก่อน จึงเข้าสู่ด่านความต้องการและขอบเขตระบบ'
+        : week === 10
+          ? 'Boss Gate (W10 · CLO5): ต้องผ่าน W6–W9 ครบ 3 ส่วน พร้อมรันชุดทดสอบสุ่มค่าด้วยเมล็ดสุ่ม'
+          : week === 15
+            ? 'Final Gate (W15 · CLO1–CLO6): ต้องผ่าน W10–W14 ครบ 3 ส่วน พร้อมสรุปแฟ้มหลักฐาน Release Readiness'
+            : 'แต่ละสัปดาห์ต้องผ่านครบทั้ง 3 ส่วน (Quiz + Lab & Artifact + Reflection 3 ประโยค) และตรวจสอบ storage read-back สำเร็จ';
+  }
+
+  function render() {
+    renderMap();
+    const st = getState();
+    const data = getWeekData(week);
+    const panel = $('missionPanel');
+
+    if (!data) {
+      panel.innerHTML = '<div class="feedback bad">ไม่พบข้อมูลสัปดาห์ที่ ' + esc(week) + '</div>';
+      return;
+    }
+
+    if (CSAICore.status(week, st) === 'locked') {
+      const req = CSAICore.prerequisites(week);
+      panel.innerHTML =
+        '<h2>🔒 สัปดาห์ที่ ' + week + ' ยังล็อกอยู่</h2>' +
+        '<p class="muted">ต้องผ่านครบทั้ง 3 ส่วน (Quiz · Lab · Reflection) ของสัปดาห์ <b>' + esc(req.map((x) => 'W' + x).join(', ')) + '</b> ก่อน จึงจะปลดล็อกด่านนี้</p>' +
+        '<button class="secondary" id="goFirstUnlocked">ไปสัปดาห์ที่พร้อมเรียน</button>';
+      $('goFirstUnlocked').onclick = () => {
+        const firstOpen = req.find((x) => CSAICore.status(x, st) !== 'completed') || 1;
+        week = firstOpen;
+        updateUrl();
+        render();
+      };
+      return;
+    }
+
+    const ps = CSAICore.partStatus(week, st);
+    const allDone = CSAICore.status(week, st) === 'completed';
+
+    panel.innerHTML =
+      '<div class="toolbar">' +
+        '<div>' +
+          '<div class="weekNo">W' + week + ' · ' + esc(data.chapter) + '</div>' +
+          '<h2 style="margin:4px 0">' + esc(data.title) + '</h2>' +
+          '<div class="small">' + esc(data.obeWeek || '') + ' · CLOs: ' + esc((data.clos || []).join(', ')) + '</div>' +
+        '</div>' +
+        '<div class="actions">' +
+          (data.bossGate ? '<span class="badge boss">BOSS / QUALITY GATE</span>' : '') +
+          '<span class="badge ' + (allDone ? 'ok' : 'warn') + '">' + (allDone ? '✓ ผ่านครบ 3 ส่วนแล้ว' : 'ยังไม่ครบ 3 ส่วน') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<p style="margin:10px 0 6px">' + esc(data.summary) + '</p>' +
+      '<div class="small"><b>ชิ้นงานประจำสัปดาห์:</b> ' + esc(data.artifact) + '</div>' +
+      (ps.legacy ? '<div class="feedback ok" style="margin-top:8px">✓ นำเข้าผลเดิมจาก CSAI2104 แล้ว (สามารถทบทวนทำ Quiz / Artifact / Reflection เพิ่มเติมได้ทุกเมื่อ)</div>' : '') +
+      '<div class="tabs" role="tablist">' +
+        '<button type="button" class="tabBtn ' + (activeTab === 'quiz' ? 'active ' : '') + (ps.quiz ? 'done' : '') + '" data-tab="quiz">' +
+          '<span>1. Quiz แบบทดสอบ</span><span class="badge ' + (ps.quiz ? 'ok' : '') + '">' + (ps.quiz ? 'ผ่าน ✓' : 'รอทำ') + '</span>' +
+        '</button>' +
+        '<button type="button" class="tabBtn ' + (activeTab === 'lab' ? 'active ' : '') + (ps.lab ? 'done' : '') + '" data-tab="lab">' +
+          '<span>2. Lab &amp; ชิ้นงาน</span><span class="badge ' + (ps.lab ? 'ok' : '') + '">' + (ps.lab ? 'ผ่าน ✓' : 'รอทำ') + '</span>' +
+        '</button>' +
+        '<button type="button" class="tabBtn ' + (activeTab === 'reflection' ? 'active ' : '') + (ps.reflection ? 'done' : '') + '" data-tab="reflection">' +
+          '<span>3. Reflection 3 ประโยค</span><span class="badge ' + (ps.reflection ? 'ok' : '') + '">' + (ps.reflection ? 'ส่งแล้ว ✓' : 'รอส่ง') + '</span>' +
+        '</button>' +
+      '</div>' +
+      '<div id="tabBody"></div>' +
+      (allDone
+        ? '<div class="feedback ok" style="margin-top:14px">' +
+            '<div class="toolbar">' +
+              '<div><b>🎉 ผ่านสัปดาห์ที่ ' + week + ' ครบทั้ง 3 ส่วน (Quiz + Lab + Reflection) แล้ว!</b>' +
+              '<div class="small" style="color:#d1fae5">ยืนยันการบันทึกด้วย read-back verification แล้ว ' + (week < 15 ? '· สัปดาห์ที่ ' + (week + 1) + ' พร้อมใช้งาน' : '· ครบทุก 15 สัปดาห์แล้ว! สามารถ Export Portfolio ส่งอาจารย์ได้ทันที') + '</div></div>' +
+              (week < 15 ? '<button class="good" id="nextWeekBtn">ไปสัปดาห์ที่ ' + (week + 1) + ' →</button>' : '<button class="good" id="exportFinalBtn">⬇ Export Final Portfolio</button>') +
+            '</div>' +
+          '</div>'
+        : '');
+
+    panel.querySelectorAll('.tabBtn').forEach((btn) => {
+      btn.onclick = () => {
+        activeTab = btn.dataset.tab;
+        lastStepFeedback = null;
+        updateUrl();
+        render();
+      };
+    });
+
+    if ($('nextWeekBtn')) {
+      $('nextWeekBtn').onclick = () => {
+        week = Math.min(15, week + 1);
+        activeTab = 'quiz';
+        activeScenarioId = null;
+        lastStepFeedback = null;
+        lastQuizResult = null;
+        updateUrl();
+        render();
+      };
+    }
+    if ($('exportFinalBtn')) {
+      $('exportFinalBtn').onclick = () => $('exportJsonBtn').click();
+    }
+
+    if (activeTab === 'quiz') renderQuizTab(data, st);
+    else if (activeTab === 'lab') renderLabTab(data, st);
+    else renderReflectionTab(data, st);
+  }
+
+  // ==================== PART 1: RANDOMIZED QUIZ (10-BANK -> DRAW 5, PASS >= 4/5) ====================
+  function renderQuizTab(data, st) {
+    const body = $('tabBody');
+    const wkKey = 'w' + week;
+    const savedQuiz = st.weeks[wkKey] && st.weeks[wkKey].parts && st.weeks[wkKey].parts.quiz;
+    const bank = data.quiz.questions;
+    const qById = Object.fromEntries(bank.map((q) => [q.id, q]));
+    const drawCount = data.quiz.drawCount || 5;
+    const passScore = data.quiz.passScore || 4;
+    const labels = ['ก.', 'ข.', 'ค.', 'ง.'];
+
+    let activeAttempt = st.quizAttempts && st.quizAttempts[wkKey] && !st.quizAttempts[wkKey].submitted
+      ? st.quizAttempts[wkKey]
+      : null;
+
+    // Auto-start first randomized attempt if student hasn't submitted yet
+    if (!activeAttempt && !savedQuiz) {
+      const started = CSAICore.beginQuiz(week, data.quiz);
+      if (started.ok && started.attempt) {
+        activeAttempt = started.attempt;
+      }
+    }
+
+    const inReview = !activeAttempt && Boolean(savedQuiz && Array.isArray(savedQuiz.details) && savedQuiz.details.length);
+    const review = inReview ? savedQuiz : null;
+    const attemptNo = activeAttempt ? activeAttempt.attemptNo : (review && review.attemptNo) || 1;
+    const displayItems = activeAttempt
+      ? activeAttempt.items
+      : (review
+          ? review.details.map((d) => ({ id: d.id, optionOrder: d.optionOrder }))
+          : []);
+
+    let html =
+      '<div class="toolbar">' +
+        '<div><h3 style="margin:0">ส่วนที่ 1: แบบทดสอบความเข้าใจประจำสัปดาห์ (Randomized Quiz)</h3>' +
+        '<div class="small">สุ่ม <b>' + drawCount + ' ข้อ</b> จากคลัง <b>' + bank.length + ' ข้อ</b> (อิสระต่อคนและต่อรอบ · สลับลำดับข้อและตัวเลือก) · เกณฑ์ผ่าน ≥ <b>' + passScore + '/' + drawCount + '</b></div></div>' +
+        '<div class="actions">' +
+          '<span class="badge">รอบที่ ' + attemptNo + '</span>' +
+          (savedQuiz ? '<span class="badge ' + (savedQuiz.completed ? 'ok' : 'bad') + '">ผลล่าสุด ' + savedQuiz.score + '/' + savedQuiz.total + '</span>' : '') +
+        '</div>' +
+      '</div>';
+
+    if (review) {
+      html +=
+        '<div class="feedback ' + (review.passed ? 'ok' : 'bad') + '">' +
+          '<b>' + (review.passed
+            ? '✓ ผ่านแบบทดสอบ Quiz แล้ว (' + review.score + '/' + review.total + ' · รอบที่ ' + attemptNo + ')'
+            : 'ยังไม่ผ่านเกณฑ์ (' + review.score + '/' + review.total + ' — ต้องได้อย่างน้อย ' + passScore + '/' + drawCount + ')') + '</b>' +
+          '<div>อ่านคำอธิบายรายข้อด้านล่าง หรือกด “สุ่มข้อสอบชุดใหม่” เพื่อรับโจทย์ชุดใหม่จากคลัง 10 ข้อ</div>' +
+        '</div>';
+    }
+
+    displayItems.forEach((item, qi) => {
+      const q = qById[item.id];
+      if (!q) return;
+      const det = review ? review.details.find((d) => d.id === q.id) : null;
+      const order = Array.isArray(item.optionOrder) && item.optionOrder.length === q.options.length
+        ? item.optionOrder
+        : q.options.map((_, idx) => idx);
+
+      html += '<div class="qBlock"><b>ข้อ ' + (qi + 1) + '. ' + esc(q.prompt) + '</b>';
+      order.forEach((origIdx, dispIdx) => {
+        const optText = q.options[origIdx];
+        let cls = 'option';
+        let checked = '';
+        let disabledAttr = inReview ? ' disabled' : '';
+        if (det) {
+          if (det.chosenIndex === origIdx) checked = ' checked';
+          if (origIdx === q.correctIndex) cls += ' correctOpt';
+          else if (det.chosenIndex === origIdx && !det.correct) cls += ' wrongOpt';
+        }
+        html +=
+          '<label class="' + cls + '">' +
+            '<input type="radio" name="q-' + esc(q.id) + '" value="' + origIdx + '"' + checked + disabledAttr + '> ' +
+            '<b>' + (labels[dispIdx] || ((dispIdx + 1) + '.')) + '</b> ' + esc(optText) +
+          '</label>';
+      });
+      if (det) {
+        html += '<div class="small" style="margin-top:8px;color:' + (det.correct ? '#a7f3d0' : '#ffd1d6') + '">' +
+          (det.correct ? '✓ ถูกต้อง — ' : '✕ ยังไม่ถูก — ') + esc(q.explain) + '</div>';
+      }
+      html += '</div>';
+    });
+
+    html += '<div class="actions" style="margin-top:12px">';
+    if (activeAttempt) {
+      html += '<button id="submitQuizBtn">ตรวจคำตอบและบันทึกผล Quiz (รอบที่ ' + attemptNo + ')</button>';
+    } else {
+      html += '<button id="retryQuizBtn" class="' + (savedQuiz && savedQuiz.completed ? 'secondary' : 'warnBtn') + '">🎲 สุ่มข้อสอบชุดใหม่ (รอบถัดไป)</button>';
+    }
+    if (savedQuiz && savedQuiz.completed) {
+      html += '<button class="good" id="goLabBtn">ไปต่อส่วนที่ 2: Lab &amp; ชิ้นงาน →</button>';
+    }
+    html += '</div><div id="quizMsg"></div>';
+
+    body.innerHTML = html;
+
+    if ($('submitQuizBtn')) {
+      $('submitQuizBtn').onclick = () => {
+        const answers = {};
+        for (const item of displayItems) {
+          const picked = body.querySelector('input[name="q-' + item.id + '"]:checked');
+          if (!picked) {
+            $('quizMsg').innerHTML = '<div class="feedback bad">กรุณาตอบให้ครบทั้ง ' + displayItems.length + ' ข้อก่อนส่งแบบทดสอบ</div>';
+            return;
+          }
+          answers[item.id] = Number(picked.value);
+        }
+        const res = CSAICore.submitQuiz(week, answers, data.quiz);
+        if (!res.ok) {
+          $('quizMsg').innerHTML = '<div class="feedback bad">บันทึกไม่สำเร็จ: ' + esc(res.reason) + '</div>';
+          return;
+        }
+        lastQuizResult = res;
+        render();
+      };
+    }
+
+    if ($('retryQuizBtn')) {
+      $('retryQuizBtn').onclick = () => {
+        const next = CSAICore.beginQuiz(week, data.quiz, { reset: true });
+        if (!next.ok) {
+          $('quizMsg').innerHTML = '<div class="feedback bad">ไม่สามารถสุ่มข้อสอบรอบใหม่ได้: ' + esc(next.reason) + '</div>';
+          return;
+        }
+        lastQuizResult = null;
+        render();
+      };
+    }
+
+    if ($('goLabBtn')) {
+      $('goLabBtn').onclick = () => {
+        activeTab = 'lab';
+        updateUrl();
+        render();
+      };
+    }
+  }
+
+  // ==================== PART 2: LAB (SCENARIO + INTERACTIVE TOOL + ARTIFACT) ====================
+  function renderLabTab(data, st) {
+    const body = $('tabBody');
+    const wk = st.weeks['w' + week] || {};
+    const labRec = (wk.parts && wk.parts.lab) || {};
+    const attempt = st.attempts['w' + week] && !st.attempts['w' + week].used ? st.attempts['w' + week] : null;
+    const scenarioDone = Boolean(labRec.scenarioPassed);
+    const artifactDone = Boolean(labRec.artifactData && Object.keys(labRec.artifactData).length >= data.fields.length);
+
+    let html =
+      '<div class="toolbar">' +
+        '<div><h3 style="margin:0">ส่วนที่ 2: ห้องปฏิบัติการเชิงวิศวกรรม (Lab &amp; Artifact)</h3>' +
+        '<div class="small">ต้องผ่านทั้ง <b>2A. Scenario ตัดสินใจบนหลักฐาน (≥ 4/6)</b> และ <b>2B. บันทึกชิ้นงาน Artifact Canvas ครบทุกช่อง</b></div></div>' +
+        '<div class="actions">' +
+          '<span class="badge ' + (scenarioDone ? 'ok' : 'warn') + '">2A Scenario: ' + (scenarioDone ? 'ผ่าน (' + labRec.score + '/6) ✓' : 'รอทำ') + '</span>' +
+          '<span class="badge ' + (artifactDone ? 'ok' : 'warn') + '">2B Artifact: ' + (artifactDone ? 'บันทึกแล้ว ✓' : 'รอส่ง') + '</span>' +
+        '</div>' +
+      '</div>';
+
+    // 2A: Scenario section
+    html += '<div class="card" id="scenarioBox"></div>';
+
+    // Bonus Interactive CLO Tools (W10 Seeded Random Test / W13 Cost & FTE Calculator)
+    if (data.interactiveTool === 'seeded-random-test') {
+      html += renderSeededToolHtml();
+    } else if (data.interactiveTool === 'cost-fte-calculator') {
+      html += renderCostToolHtml();
+    }
+
+    // 2B: Artifact Canvas section
+    const draftArt = (st.drafts['w' + week] && st.drafts['w' + week].artifact) || labRec.artifactData || {};
+    html +=
+      '<div class="card">' +
+        '<div class="toolbar">' +
+          '<div><b>2B. ชิ้นงานประจำสัปดาห์ (Artifact Canvas): ' + esc(data.artifact) + '</b>' +
+          '<div class="small">กรอกหลักฐานให้ครบทุกช่อง (อย่างน้อยช่องละ 10 ตัวอักษร · ระบบบันทึกฉบับร่างอัตโนมัติ)</div></div>' +
+          (artifactDone ? '<span class="badge ok">บันทึกแล้ว ✓</span>' : '') +
+        '</div>' +
+        data.fields.map((f) =>
+          '<label style="display:block;margin-top:10px">' +
+            '<b>' + esc(f.label) + '</b>' +
+            '<div class="small">' + esc(f.help) + '</div>' +
+            '<textarea class="field artField" data-fid="' + esc(f.id) + '" rows="3" placeholder="เขียนหลักฐานเชิงวิศวกรรมของคุณ…">' + esc(draftArt[f.id] || '') + '</textarea>' +
+          '</label>'
+        ).join('') +
+        '<div class="actions" style="margin-top:12px">' +
+          '<button id="saveArtifactBtn">บันทึกชิ้นงาน Artifact Canvas</button>' +
+          (labRec.completed ? '<button class="good" id="goReflBtn">ไปต่อส่วนที่ 3: Reflection 3 ประโยค →</button>' : '') +
+        '</div>' +
+        '<div id="artifactMsg"></div>' +
+      '</div>';
+
+    body.innerHTML = html;
+
+    renderScenarioBox(data, attempt, labRec);
+
+    if (data.interactiveTool === 'seeded-random-test') bindSeededTool();
+    if (data.interactiveTool === 'cost-fte-calculator') bindCostTool();
+
+    // Auto-save artifact draft on input
+    body.querySelectorAll('.artField').forEach((ta) => {
+      ta.addEventListener('input', () => {
+        const vals = {};
+        body.querySelectorAll('.artField').forEach((x) => { vals[x.dataset.fid] = x.value; });
+        CSAICore.saveDraft(week, 'artifact', vals);
+      });
+    });
+
+    $('saveArtifactBtn').onclick = () => {
+      const vals = {};
+      body.querySelectorAll('.artField').forEach((x) => { vals[x.dataset.fid] = x.value; });
+      const res = CSAICore.submitArtifact(week, data.artifact, data.fields, vals);
+      if (!res.ok) {
+        $('artifactMsg').innerHTML = '<div class="feedback bad">' +
+          (res.reason === 'artifact-field-too-short'
+            ? 'กรุณากรอกข้อมูลในทุกช่องของ Artifact Canvas อย่างน้อยช่องละ 10 ตัวอักษร'
+            : 'ยังบันทึกไม่สำเร็จ: ' + esc(res.reason)) + '</div>';
+        return;
+      }
+      if (!res.scenarioPassed) {
+        $('artifactMsg').innerHTML = '<div class="feedback warn">✓ บันทึก Artifact Canvas สำเร็จแล้ว — อย่าลืมทำส่วน <b>2A. Scenario</b> ด้านบนให้ผ่าน (≥ 4/6) เพื่อปิดส่วน Lab ให้สมบูรณ์</div>';
+        renderMap();
+        return;
+      }
+      render();
+    };
+
+    if ($('goReflBtn')) {
+      $('goReflBtn').onclick = () => {
+        activeTab = 'reflection';
+        updateUrl();
+        render();
+      };
+    }
+  }
+
+  function renderScenarioBox(data, attempt, labRec) {
+    const box = $('scenarioBox');
+    if (attempt) {
+      const sc = data.scenarios.find((s) => s.id === attempt.scenarioId) || data.scenarios[0];
+      const stepIdx = attempt.stepIndex;
+      const stp = sc.steps[stepIdx];
+      if (!stp) {
+        // Attempt somehow has all steps submitted without finish()
+        const fin = CSAICore.finish(week, attempt.challengeId, attempt.score, data.artifact);
+        if (fin.ok) { render(); return; }
+      }
+
+      box.innerHTML =
+        '<div class="toolbar">' +
+          '<div><div class="weekNo">2A · SCENARIO STEP ' + (stepIdx + 1) + '/' + sc.steps.length + ' · คะแนนสะสม ' + attempt.score + '/' + (stepIdx * 2) + '</div>' +
+          '<h3 style="margin:3px 0">' + esc(sc.title) + '</h3></div>' +
+          '<button type="button" class="secondary" id="cancelAttemptBtn">ยกเลิก / เปลี่ยนกรณีศึกษา</button>' +
+        '</div>' +
+        '<p class="muted" style="margin:4px 0 8px">' + esc(sc.brief) + '</p>' +
+        '<div class="evidenceGrid">' +
+          sc.evidence.map((e) =>
+            '<div class="evCard"><b>[' + esc(e.id) + '] ' + esc(e.label) + '</b><div class="small" style="margin-top:4px;color:#d6e7fa">' + esc(e.text) + '</div></div>'
+          ).join('') +
+        '</div>' +
+        (lastStepFeedback
+          ? '<div class="feedback ' + (lastStepFeedback.score === 2 ? 'ok' : lastStepFeedback.score === 1 ? 'warn' : 'bad') + '">' +
+              '<b>ผลขั้นก่อนหน้า (+' + lastStepFeedback.score + '/2):</b> ' + esc(lastStepFeedback.why) +
+            '</div>'
+          : '') +
+        '<div class="qBlock">' +
+          '<b>คำถามขั้นที่ ' + (stepIdx + 1) + ': ' + esc(stp.prompt) + '</b>' +
+          '<div id="stepOptions">' +
+            stp.options.map((o) =>
+              '<label class="option"><input type="radio" name="stepAns" value="' + esc(o.id) + '"> ' + esc(o.label) + '</label>'
+            ).join('') +
+          '</div>' +
+          '<div class="small" style="margin-top:10px"><b>อ้างอิงหลักฐานที่ใช้ตัดสินใจ (เลือกอย่างน้อย 1 รายการ):</b></div>' +
+          '<div class="evidenceChecks">' +
+            sc.evidence.map((e) =>
+              '<label><input type="checkbox" value="' + esc(e.id) + '"> ' + esc(e.id) + ': ' + esc(e.label) + '</label>'
+            ).join('') +
+          '</div>' +
+          '<label class="small" style="display:block;margin-top:10px"><b>ระบุข้อจำกัดหรือความเสี่ยงคงเหลือของขั้นนี้ (Residual Risk / Limitation):</b>' +
+            '<textarea id="stepLimitation" class="field" rows="2" placeholder="เช่น ยังต้องทดสอบซ้ำในเครือข่ายจริงหรือเฝ้าติดตามความเสี่ยงต่อผู้ใช้"></textarea>' +
+          '</label>' +
+          '<div class="actions" style="margin-top:10px">' +
+            '<button id="submitStepBtn">ยืนยันและบันทึก Step ' + (stepIdx + 1) + '</button>' +
+          '</div>' +
+          '<div id="stepErr"></div>' +
+        '</div>';
+
+      box.querySelectorAll('#stepOptions .option').forEach((lbl) => {
+        lbl.onclick = () => {
+          box.querySelectorAll('#stepOptions .option').forEach((x) => x.classList.remove('selected'));
+          lbl.classList.add('selected');
+        };
+      });
+
+      $('cancelAttemptBtn').onclick = () => {
+        CSAICore.cancelAttempt(week);
+        lastStepFeedback = null;
+        render();
+      };
+
+      $('submitStepBtn').onclick = () => {
+        const picked = box.querySelector('input[name="stepAns"]:checked');
+        const evs = [...box.querySelectorAll('.evidenceChecks input:checked')].map((x) => x.value);
+        const lim = $('stepLimitation').value.trim();
+        if (!picked || !evs.length || lim.length < 5) {
+          $('stepErr').innerHTML = '<div class="feedback bad">กรุณาเลือกคำตอบ, ติ๊กหลักฐานอย่างน้อย 1 รายการ และระบุข้อจำกัดอย่างน้อย 5 ตัวอักษร</div>';
+          return;
+        }
+        const opt = stp.options.find((o) => o.id === picked.value);
+        const res = CSAICore.submitStep(
+          week,
+          attempt.challengeId,
+          stepIdx,
+          opt.id,
+          opt.score,
+          evs.concat(['limitation:' + lim])
+        );
+        if (!res.ok) {
+          $('stepErr').innerHTML = '<div class="feedback bad">ยังบันทึกไม่ได้: ' + esc(res.reason) + '</div>';
+          return;
+        }
+        lastStepFeedback = { score: opt.score, why: opt.why };
+        if (res.attempt.stepIndex >= sc.steps.length) {
+          const fin = CSAICore.finish(week, attempt.challengeId, res.attempt.score, data.artifact);
+          if (!fin.ok) {
+            $('stepErr').innerHTML = '<div class="feedback bad">ไม่สามารถยืนยันการบันทึก storage ได้ (' + esc(fin.reason) + ')</div>';
+            return;
+          }
+          lastStepFeedback = {
+            score: opt.score,
+            why: opt.why + ' · สรุปคะแนน Scenario: ' + fin.score + '/6 (' + (fin.passed ? 'ผ่านเกณฑ์ ✓' : 'ยังไม่ผ่าน ต้องได้ ≥ 4/6 ลองเริ่ม Scenario ใหม่ได้') + ')',
+          };
+        }
+        render();
+      };
+      return;
+    }
+
+    // Scenario selection state
+    const selId = activeScenarioId || (data.scenarios[0] && data.scenarios[0].id);
+    activeScenarioId = selId;
+    box.innerHTML =
+      '<div class="toolbar">' +
+        '<div><b>2A. เลือกกรณีศึกษาปฏิบัติการ (Scenario Mission — 3 ขั้นตอน)</b>' +
+        '<div class="small">เกณฑ์ผ่าน: คะแนนการให้เหตุผลบนหลักฐาน ≥ 4/6 · มีคำอธิบายเฉลยทุกขั้นตอน</div></div>' +
+        (labRec.scenarioPassed ? '<span class="badge ok">ผ่านแล้ว (' + labRec.score + '/6) ✓</span>' : '') +
+      '</div>' +
+      (lastStepFeedback
+        ? '<div class="feedback ' + (labRec.scenarioPassed ? 'ok' : 'warn') + '">' + esc(lastStepFeedback.why) + '</div>'
+        : '') +
+      '<div class="scenarioGrid">' +
+        data.scenarios.map((sc) =>
+          '<article class="scenario' + (sc.id === selId ? ' selected' : '') + '" data-sid="' + esc(sc.id) + '">' +
+            '<h3>' + esc(sc.title) + '</h3>' +
+            '<p class="muted" style="margin:4px 0 8px">' + esc(sc.brief) + '</p>' +
+            sc.evidence.map((e) => '<span class="tag">' + esc(e.id) + ': ' + esc(e.label) + '</span>').join('') +
+          '</article>'
+        ).join('') +
+      '</div>' +
+      '<div class="actions" style="margin-top:12px">' +
+        '<button id="startScenarioBtn">' + (labRec.scenarioPassed ? 'เล่น Scenario ซ้ำเพื่อทบทวน' : 'เริ่มทำ Scenario นี้') + '</button>' +
+      '</div>';
+
+    box.querySelectorAll('.scenario').forEach((card) => {
+      card.onclick = () => {
+        activeScenarioId = card.dataset.sid;
+        box.querySelectorAll('.scenario').forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+      };
+    });
+
+    $('startScenarioBtn').onclick = () => {
+      const r = CSAICore.begin(week, activeScenarioId, { reset: true });
+      if (!r.ok) { render(); return; }
+      lastStepFeedback = null;
+      render();
+    };
+  }
+
+  // ==================== INTERACTIVE CLO5 TOOL (W10) ====================
+  function mulberry32(seed) {
+    let a = Number(seed) >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function renderSeededToolHtml() {
+    return (
+      '<div class="toolBox">' +
+        '<div class="toolbar">' +
+          '<div><b>🧪 เครื่องมือปฏิบัติการ CLO5 (บทที่ 5.25): Reproducible Seed Automated Random Test</b>' +
+          '<div class="small">ทดสอบฟังก์ชันเกณฑ์ผ่าน (0–59 = RETRY, 60–100 = PASS, นอกช่วง = ValueError) ด้วยเมล็ดสุ่มที่ทำซ้ำได้ พร้อมโหมดฉีดบั๊ก <code>score &gt; 60</code></div></div>' +
+          '<span class="badge boss">CLO5 LAB TOOL</span>' +
+        '</div>' +
+        '<div class="grid3" style="margin-top:8px">' +
+          '<label class="small">เมล็ดสุ่ม (Seed)<input id="seedVal" type="number" value="2401"></label>' +
+          '<label class="small">จำนวนเคสสุ่ม (Random Cases)<input id="seedCases" type="number" value="200" min="20" max="2000"></label>' +
+          '<label class="small">โหมดโค้ดฟังก์ชัน judge(score)<select id="seedMode"><option value="bug">ฉีดบั๊ก: score &gt; 60 (ตรวจจับบั๊กขอบเขต 60)</option><option value="fixed">โค้ดที่ถูกต้อง: score &gt;= 60</option></select></label>' +
+        '</div>' +
+        '<div class="actions" style="margin-top:10px">' +
+          '<button type="button" id="runSeedBtn" class="warnBtn">▶ รันชุดทดสอบสุ่มค่าอัตโนมัติ</button>' +
+          '<button type="button" id="copySeedBtn" class="secondary" disabled>📋 คัดลอกผลรันลงช่องหลักฐาน Artifact</button>' +
+        '</div>' +
+        '<div class="codeBox" id="seedOutput">กด “รันชุดทดสอบสุ่มค่าอัตโนมัติ” เพื่อดูผลลัพธ์ (แนะนำให้รันทั้งโหมดฉีดบั๊กและโหมดแก้แล้ว ด้วย 2 ค่า seed)</div>' +
+      '</div>'
+    );
+  }
+
+  function bindSeededTool() {
+    let lastSummary = '';
+    $('runSeedBtn').onclick = () => {
+      const seed = parseInt($('seedVal').value, 10) || 2401;
+      const count = Math.max(20, Math.min(2000, parseInt($('seedCases').value, 10) || 200));
+      const mode = $('seedMode').value;
+      const rng = mulberry32(seed);
+      const judge = (score) => {
+        if (!Number.isInteger(score) || score < 0 || score > 100) throw new RangeError('ValueError: score out of range');
+        return (mode === 'bug' ? score > 60 : score >= 60) ? 'PASS' : 'RETRY';
+      };
+      const oracle = (score) => (score >= 60 ? 'PASS' : 'RETRY');
+
+      const boundaries = [0, 59, 60, 100];
+      const values = boundaries.slice();
+      for (let i = 0; i < count; i++) values.push(Math.floor(rng() * 101));
+
+      let passed = 0;
+      const fails = [];
+      values.forEach((sc, idx) => {
+        const exp = oracle(sc);
+        const act = judge(sc);
+        if (act === exp) passed++;
+        else if (fails.length < 5) fails.push(`case#${idx + 1} score=${sc}: expected=${exp}, actual=${act}`);
+      });
+
+      const invalids = [-1, 101];
+      let invalidPassed = 0;
+      invalids.forEach((inv) => {
+        try {
+          judge(inv);
+          fails.push(`invalid score=${inv}: expected=ValueError, actual=no-error`);
+        } catch (_) {
+          invalidPassed++;
+        }
+      });
+
+      const total = values.length + invalids.length;
+      const totalPassed = passed + invalidPassed;
+      const statusLine = fails.length === 0 ? 'ALL PASSED ✓' : `FAIL DETECTED (${total - totalPassed} failed)`;
+      const report =
+        `[CLO5 Seeded Random Test] mode=${mode === 'bug' ? 'INJECTED_BUG (score > 60)' : 'FIXED (score >= 60)'}\n` +
+        `seed=${seed} | boundary=[0,59,60,100,-1,101] | randomCases=${count} | total=${total}\n` +
+        `result: ${statusLine} (${totalPassed}/${total})\n` +
+        (fails.length ? 'first failures:\n - ' + fails.join('\n - ') : 'boundary & random assertions matched independent spec oracle.');
+
+      $('seedOutput').textContent = report;
+      lastSummary = report;
+      $('copySeedBtn').disabled = false;
+    };
+
+    $('copySeedBtn').onclick = () => {
+      const target = document.querySelector('.artField[data-fid="seedEvidence"]');
+      if (target && lastSummary) {
+        target.value = (target.value.trim() ? target.value.trim() + '\n\n' : '') + lastSummary;
+        target.dispatchEvent(new Event('input'));
+        target.focus();
+      }
+    };
+  }
+
+  // ==================== INTERACTIVE CLO4 TOOL (W13) ====================
+  function renderCostToolHtml() {
+    return (
+      '<div class="toolBox">' +
+        '<div class="toolbar">' +
+          '<div><b>📊 เครื่องมือคำนวณ CLO4 (บทที่ 7.27): Person-Days, FTE และงบประมาณโครงการ</b>' +
+          '<div class="small">ค่าเริ่มต้นตรงตามตัวอย่างตำรา (65 Person-Days · ประสิทธิผล 70% · สำรองความเสี่ยง 15% · เปรียบเทียบ 6 สัปดาห์ vs 4 สัปดาห์)</div></div>' +
+          '<span class="badge boss">CLO4 LAB TOOL</span>' +
+        '</div>' +
+        '<div class="grid3" style="margin-top:8px">' +
+          '<label class="small">ระยะเวลาส่งมอบ (สัปดาห์)<input id="cWeeks" type="number" value="6" min="1" max="52"></label>' +
+          '<label class="small">อัตราประสิทธิผล (%)<input id="cUtil" type="number" value="70" min="30" max="100"></label>' +
+          '<label class="small">สำรองความเสี่ยง (%)<input id="cReserve" type="number" value="15" min="0" max="50"></label>' +
+        '</div>' +
+        '<div class="grid2" style="margin-top:8px">' +
+          '<label class="small">Analyst (PD @ 2,500 บาท)<input id="pdAnalyst" type="number" value="10" min="0"></label>' +
+          '<label class="small">Design (PD @ 2,500 บาท)<input id="pdDesign" type="number" value="10" min="0"></label>' +
+          '<label class="small">Dev/AI (PD @ 3,000 บาท)<input id="pdDev" type="number" value="30" min="0"></label>' +
+          '<label class="small">QA (PD @ 2,200 บาท)<input id="pdQa" type="number" value="15" min="0"></label>' +
+        '</div>' +
+        '<div class="actions" style="margin-top:10px">' +
+          '<button type="button" id="calcCostBtn" class="warnBtn">คำนวณแผนกำลังคน &amp; งบประมาณ</button>' +
+          '<button type="button" id="preset4wBtn" class="secondary">ลองเร่งเป็น 4 สัปดาห์</button>' +
+          '<button type="button" id="copyCostBtn" class="secondary" disabled>📋 คัดลอกผลคำนวณลงช่อง Artifact</button>' +
+        '</div>' +
+        '<div class="codeBox" id="costOutput">กด “คำนวณแผนกำลังคน &amp; งบประมาณ” เพื่อเปรียบเทียบ 6 สัปดาห์ กับ 4 สัปดาห์</div>' +
+      '</div>'
+    );
+  }
+
+  function bindCostTool() {
+    let lastCalc = '';
+    const compute = () => {
+      const weeksNum = Math.max(1, Number($('cWeeks').value || 6));
+      const util = Math.max(30, Math.min(100, Number($('cUtil').value || 70))) / 100;
+      const resPct = Math.max(0, Number($('cReserve').value || 15)) / 100;
+      const a = Number($('pdAnalyst').value || 0);
+      const d = Number($('pdDesign').value || 0);
+      const dev = Number($('pdDev').value || 0);
+      const qa = Number($('pdQa').value || 0);
+      const totalPd = a + d + dev + qa;
+      const capPerPerson = weeksNum * 5 * util;
+      const fte = totalPd / capPerPerson;
+      const devNeeded = Math.ceil(dev / capPerPerson);
+      const labor = a * 2500 + d * 2500 + dev * 3000 + qa * 2200;
+      const infra = 12000;
+      const base = labor + infra;
+      const reserve = Math.round(base * resPct);
+      const totalBudget = base + reserve;
+      const out =
+        `[CLO4 Staffing & Cost] ระยะเวลา ${weeksNum} สัปดาห์ (5 วัน/สัปดาห์, ประสิทธิผล ${Math.round(util * 100)}%)\n` +
+        `• กำลังงานต่อคน = ${weeksNum} × 5 × ${util.toFixed(2)} = ${capPerPerson.toFixed(1)} Person-Days/คน\n` +
+        `• ภาระงานรวม = ${totalPd} Person-Days (Analyst ${a}, Design ${d}, Dev/AI ${dev}, QA ${qa})\n` +
+        `• FTE ขั้นต่ำ = ${totalPd} ÷ ${capPerPerson.toFixed(1)} = ${fte.toFixed(2)} คน (ปัดขึ้น ${Math.ceil(fte)} FTE; เฉพาะงาน Dev ${dev} PD ต้องใช้ Dev อย่างน้อย ${devNeeded} คน)\n` +
+        `• ต้นทุนแรงงาน = ${labor.toLocaleString()} บาท + โครงสร้างพื้นฐาน ${infra.toLocaleString()} บาท = ฐาน ${base.toLocaleString()} บาท\n` +
+        `• สำรองความเสี่ยง (${Math.round(resPct * 100)}%) = ${reserve.toLocaleString()} บาท → งบประมาณตัวอย่างรวม = ${totalBudget.toLocaleString()} บาท`;
+      $('costOutput').textContent = out;
+      lastCalc = out;
+      $('copyCostBtn').disabled = false;
+    };
+
+    $('calcCostBtn').onclick = compute;
+    $('preset4wBtn').onclick = () => { $('cWeeks').value = '4'; compute(); };
+    $('copyCostBtn').onclick = () => {
+      const target = document.querySelector('.artField[data-fid="staffing"]');
+      if (target && lastCalc) {
+        target.value = (target.value.trim() ? target.value.trim() + '\n\n' : '') + lastCalc;
+        target.dispatchEvent(new Event('input'));
+        target.focus();
+      }
+    };
+  }
+
+  // ==================== PART 3: REFLECTION (CRU-OBE3 3-SENTENCE EXIT TICKET) ====================
+  function renderReflectionTab(data, st) {
+    const body = $('tabBody');
+    const wk = st.weeks['w' + week] || {};
+    const saved = (wk.parts && wk.parts.reflection) || {};
+    const draft = (st.drafts['w' + week] && st.drafts['w' + week].reflection) || {};
+    const val = {
+      achieved: draft.achieved !== undefined ? draft.achieved : (saved.achieved || ''),
+      evidence: draft.evidence !== undefined ? draft.evidence : (saved.evidence || ''),
+      uncertainty: draft.uncertainty !== undefined ? draft.uncertainty : (saved.uncertainty || ''),
+      confidence: draft.confidence !== undefined ? draft.confidence : (saved.confidence || 4),
+    };
+
+    body.innerHTML =
+      '<div class="toolbar">' +
+        '<div><h3 style="margin:0">ส่วนที่ 3: การสะท้อนคิด 3 ประโยค (Exit Ticket · CRU-OBE3 หมวด 7 ข้อ 1.2)</h3>' +
+        '<div class="small">' + esc(data.reflection.prompt) + '</div></div>' +
+        (saved.completed ? '<span class="badge ok">ส่งแล้ว ✓</span>' : '<span class="badge warn">ต้องกรอกครบ 3 ประโยค</span>') +
+      '</div>' +
+      '<div class="card">' +
+        '<label style="display:block"><b>' + esc(data.reflection.achievedPrompt) + '</b>' +
+          '<textarea id="rAchieved" class="field reflField" rows="3" placeholder="เขียนอย่างน้อย 1 ประโยคที่ชัดเจน (≥ 10 ตัวอักษร)…">' + esc(val.achieved) + '</textarea>' +
+        '</label>' +
+        '<label style="display:block;margin-top:12px"><b>' + esc(data.reflection.evidencePrompt) + '</b>' +
+          '<textarea id="rEvidence" class="field reflField" rows="3" placeholder="อ้างอิงหลักฐานจริง เช่น ผล Quiz, Evidence ID, Seed, ตารางคำนวณ หรือ Artifact Canvas…">' + esc(val.evidence) + '</textarea>' +
+        '</label>' +
+        '<label style="display:block;margin-top:12px"><b>' + esc(data.reflection.uncertaintyPrompt) + '</b>' +
+          '<textarea id="rUncertainty" class="field reflField" rows="3" placeholder="ระบุประเด็นที่ยังไม่มั่นใจหรือความเสี่ยงที่เหลือ เพื่อใช้วางแผนทบทวนสัปดาห์ถัดไป…">' + esc(val.uncertainty) + '</textarea>' +
+        '</label>' +
+        '<label style="display:block;margin-top:12px"><b>ระดับความมั่นใจในเนื้อหาสัปดาห์นี้ (1 = ยังไม่มั่นใจมาก · 5 = มั่นใจพร้อมประยุกต์ใช้)</b>' +
+          '<select id="rConfidence">' +
+            [1, 2, 3, 4, 5].map((n) => '<option value="' + n + '"' + (Number(val.confidence) === n ? ' selected' : '') + '>' + n + ' / 5</option>').join('') +
+          '</select>' +
+        '</label>' +
+        '<div class="actions" style="margin-top:14px">' +
+          '<button id="submitReflBtn" class="good">บันทึก Exit Ticket (Reflection)</button>' +
+        '</div>' +
+        '<div id="reflMsg"></div>' +
+      '</div>';
+
+    const saveReflDraft = () => {
+      CSAICore.saveDraft(week, 'reflection', {
+        achieved: $('rAchieved').value,
+        evidence: $('rEvidence').value,
+        uncertainty: $('rUncertainty').value,
+        confidence: Number($('rConfidence').value || 3),
+      });
+    };
+    body.querySelectorAll('.reflField').forEach((el) => el.addEventListener('input', saveReflDraft));
+    $('rConfidence').addEventListener('change', saveReflDraft);
+
+    $('submitReflBtn').onclick = () => {
+      const res = CSAICore.submitReflection(week, {
+        achieved: $('rAchieved').value,
+        evidence: $('rEvidence').value,
+        uncertainty: $('rUncertainty').value,
+        confidence: Number($('rConfidence').value || 3),
+      });
+      if (!res.ok) {
+        $('reflMsg').innerHTML = '<div class="feedback bad">' +
+          (res.reason === 'reflection-too-short'
+            ? 'กรุณาเขียนสะท้อนคิดให้ครบทั้ง 3 ประโยค อย่างน้อยช่องละ 10 ตัวอักษร'
+            : 'ยังบันทึกไม่สำเร็จ: ' + esc(res.reason)) + '</div>';
+        return;
+      }
+      render();
+    };
+  }
+
+  // ==================== HEADER ACTIONS & LEGACY SYNC ====================
+  $('profileBtn').onclick = () => {
+    const p = getState().profile || {};
+    $('pStudentId').value = p.studentId || '';
+    $('pName').value = p.name || '';
+    $('pSection').value = p.section || '';
+    $('profileDlg').showModal();
+  };
+  $('saveProfileBtn').onclick = () => {
+    CSAICore.setProfile({
+      studentId: $('pStudentId').value,
+      name: $('pName').value,
+      section: $('pSection').value,
+    });
+    $('profileDlg').close();
+    renderHeader();
+  };
+  $('closeProfileBtn').onclick = () => $('profileDlg').close();
+
+  $('exportJsonBtn').onclick = () => {
+    const rep = CSAICore.exportReport(CSAICurriculum);
+    const idTag = (rep.profile && rep.profile.studentId ? rep.profile.studentId.replace(/[^a-zA-Z0-9_-]/g, '') + '_' : '');
+    downloadFile('csai2401_' + idTag + 'portfolio.json', JSON.stringify(rep, null, 2), 'application/json;charset=utf-8');
+  };
+  $('exportCsvBtn').onclick = () => {
+    const rep = CSAICore.exportReport(CSAICurriculum);
+    const csv = CSAICore.exportCSV(CSAICurriculum);
+    const idTag = (rep.profile && rep.profile.studentId ? rep.profile.studentId.replace(/[^a-zA-Z0-9_-]/g, '') + '_' : '');
+    downloadFile('csai2401_' + idTag + 'progress.csv', csv, 'text/csv;charset=utf-8');
+  };
+
+  $('syncBtn').onclick = () => {
+    if (window.CSAILegacy && typeof window.CSAILegacy.sync === 'function') {
+      window.CSAILegacy.sync();
+    }
+    render();
+  };
+
+  window.addEventListener('csai2401:legacy-imported', () => render());
+  window.addEventListener('csai2401:legacy-sync', () => render());
+
+  if (window.CSAILegacy && typeof window.CSAILegacy.sync === 'function') {
+    window.CSAILegacy.sync();
+  }
+  render();
+})();
+</script>
+</body>
+</html>
