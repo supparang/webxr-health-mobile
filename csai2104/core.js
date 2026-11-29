@@ -143,6 +143,21 @@
     };
   }
 
+  let activeStudentId = '';
+
+  function currentKey() {
+    return activeStudentId ? KEY + '::' + activeStudentId : KEY;
+  }
+
+  function setActiveStudent(studentId) {
+    activeStudentId = String(studentId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+    return activeStudentId;
+  }
+
+  function getActiveStudent() {
+    return activeStudentId;
+  }
+
   function clone(x) {
     return JSON.parse(JSON.stringify(x));
   }
@@ -151,7 +166,7 @@
     const st = storage(s);
     if (!st) return empty();
     try {
-      const raw = st.getItem(KEY);
+      const raw = st.getItem(currentKey());
       return raw ? normalize(JSON.parse(raw)) : empty();
     } catch (_) {
       return empty();
@@ -163,19 +178,73 @@
     if (!st) return { ok: false, reason: 'storage-unavailable', state };
     const next = normalize(clone(state));
     next.updatedAt = now();
+    const k = currentKey();
     try {
       const serialized = JSON.stringify(next);
-      st.setItem(KEY, serialized);
-      const raw = st.getItem(KEY);
+      st.setItem(k, serialized);
+      const raw = st.getItem(k);
       const read = raw ? normalize(JSON.parse(raw)) : null;
       const ok =
         !!read &&
         read.updatedAt === next.updatedAt &&
         JSON.stringify(read) === JSON.stringify(next);
+      if (ok && !s && typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        try {
+          globalThis.dispatchEvent(new CustomEvent('csai2401:state-saved', {
+            detail: { studentId: activeStudentId, updatedAt: read.updatedAt },
+          }));
+        } catch (_) {}
+      }
       return { ok, reason: ok ? null : 'readback-mismatch', state: read || next };
     } catch (_) {
       return { ok: false, reason: 'storage-write-failed', state: next };
     }
+  }
+
+  function pickBetterPart(localPart, remotePart) {
+    if (!localPart && !remotePart) return null;
+    if (!localPart) return remotePart;
+    if (!remotePart) return localPart;
+    if (remotePart.completed && !localPart.completed) return remotePart;
+    if (localPart.completed && !remotePart.completed) return localPart;
+    const lt = String(localPart.updatedAt || localPart.completedAt || '');
+    const rt = String(remotePart.updatedAt || remotePart.completedAt || '');
+    return rt >= lt ? remotePart : localPart;
+  }
+
+  function mergeRemoteState(remoteInput, s) {
+    const local = load(s);
+    if (!remoteInput || typeof remoteInput !== 'object') {
+      return { ok: true, merged: false, state: local };
+    }
+    const remote = normalize(remoteInput);
+    const merged = clone(local);
+    merged.profile = {
+      studentId: remote.profile.studentId || local.profile.studentId,
+      name: remote.profile.name || local.profile.name,
+      section: remote.profile.section || local.profile.section,
+    };
+    const allKeys = new Set(Object.keys(local.weeks).concat(Object.keys(remote.weeks)));
+    allKeys.forEach((wk) => {
+      const lw = local.weeks[wk];
+      const rw = remote.weeks[wk];
+      if (!lw) {
+        merged.weeks[wk] = rw;
+      } else if (!rw) {
+        merged.weeks[wk] = lw;
+      } else {
+        const parts = {
+          quiz: pickBetterPart(lw.parts && lw.parts.quiz, rw.parts && rw.parts.quiz),
+          lab: pickBetterPart(lw.parts && lw.parts.lab, rw.parts && rw.parts.lab),
+          reflection: pickBetterPart(lw.parts && lw.parts.reflection, rw.parts && rw.parts.reflection),
+        };
+        const base = String(rw.updatedAt || '') >= String(lw.updatedAt || '') ? rw : lw;
+        merged.weeks[wk] = normalizeWeek({ ...base, parts });
+      }
+    });
+    merged.gates = { ...local.gates, ...remote.gates };
+    const saved = persist(merged, s);
+    return { ...saved, merged: true };
   }
 
   function weekKey(n) {
@@ -863,9 +932,10 @@
   function clear(s) {
     const st = storage(s);
     if (!st) return { ok: false, reason: 'storage-unavailable' };
+    const k = currentKey();
     try {
-      st.removeItem(KEY);
-      return { ok: st.getItem(KEY) === null };
+      st.removeItem(k);
+      return { ok: st.getItem(k) === null };
     } catch (_) {
       return { ok: false, reason: 'storage-remove-failed' };
     }
@@ -877,6 +947,10 @@
     REQUIRED_PARTS,
     GATE_WEEKS,
     PREREQ,
+    storageKey: currentKey,
+    setActiveStudent,
+    getActiveStudent,
+    mergeRemoteState,
     load,
     save: (state, s) => persist(normalize(state), s),
     status,

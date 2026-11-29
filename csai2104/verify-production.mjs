@@ -305,6 +305,52 @@ test('HTML pages, inline scripts, asset links, redirects, and manifest pass stat
     const h = fs.readFileSync(path.join(dir, `w${n}.html`), 'utf8');
     assert.ok(h.includes(`learning-lab.html?week=${n}`), `w${n}.html missing redirect to week ${n}`);
   }
+  for (const scriptFile of ['cloud-config.js', 'cloud-sync.js']) {
+    new vm.Script(fs.readFileSync(path.join(dir, scriptFile), 'utf8'), { filename: scriptFile });
+  }
+});
+
+// 9. Per-student storage isolation & cloud merge (shared lab PC safety)
+test('Per-student storage isolation keeps Student A and Student B separated and cloud merge preserves completed parts', () => {
+  const sharedPc = makeStorage();
+  const w1 = CSAICurriculum.byWeek[1];
+  const qById = Object.fromEntries(w1.quiz.questions.map((q) => [q.id, q]));
+
+  // Student A logs in and passes W1 Quiz
+  CSAICore.setActiveStudent('6800000001');
+  assert.equal(CSAICore.storageKey(), 'csai2401_progress_v3::6800000001');
+  const qaA = CSAICore.beginQuiz(1, w1.quiz, sharedPc);
+  const ansA = Object.fromEntries(qaA.attempt.items.map((it) => [it.id, qById[it.id].correctIndex]));
+  assert.equal(CSAICore.submitQuiz(1, ansA, w1.quiz, sharedPc).passed, true);
+  assert.equal(CSAICore.partStatus(1, CSAICore.load(sharedPc)).quiz, true);
+
+  // Student B logs in on the SAME shared PC -> must start completely clean!
+  CSAICore.setActiveStudent('6800000002');
+  assert.equal(CSAICore.storageKey(), 'csai2401_progress_v3::6800000002');
+  assert.equal(CSAICore.partStatus(1, CSAICore.load(sharedPc)).quiz, false, 'Student B must NOT see Student A quiz');
+
+  // Merge cloud state into Student B (e.g. from another PC where B passed W1 reflection)
+  const cloudState = {
+    version: 4,
+    profile: { studentId: '6800000002', name: 'Test Student B', section: 'Sec 01' },
+    weeks: {
+      w1: {
+        status: 'in-progress',
+        completed: false,
+        parts: {
+          quiz: null,
+          lab: null,
+          reflection: { completed: true, achieved: 'cloud achieved text', evidence: 'cloud evidence text', uncertainty: 'cloud uncertainty text', confidence: 4, completedAt: '2026-11-29T00:00:00Z' },
+        },
+      },
+    },
+  };
+  const m = CSAICore.mergeRemoteState(cloudState, sharedPc);
+  assert.equal(m.ok, true);
+  assert.equal(CSAICore.partStatus(1, CSAICore.load(sharedPc)).reflection, true);
+
+  // Reset activeStudentId so subsequent default tests stay clean
+  CSAICore.setActiveStudent('');
 });
 
 console.log(`\nALL ${passed} PRODUCTION CHECKS PASSED ✓`);

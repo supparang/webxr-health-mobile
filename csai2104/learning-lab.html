@@ -169,6 +169,8 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     </div>
   </header>
 
+  <section class="panel" id="authBar" style="padding:12px 16px"></section>
+
   <section class="panel">
     <div class="toolbar">
       <div>
@@ -189,7 +191,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 <dialog id="profileDlg">
   <h2 style="margin-top:0">ข้อมูลผู้เรียนสำหรับแนบใน Portfolio</h2>
   <p class="muted">ข้อมูลนี้เก็บไว้เฉพาะในเบราว์เซอร์ของผู้เรียน เพื่อแสดงบนไฟล์ Export JSON / CSV สำหรับส่งอาจารย์</p>
-  <label class="small">รหัสนักศึกษา<input id="pStudentId" type="text" placeholder="เช่น 6712345678"></label>
+  <label class="small">รหัสนักศึกษา<input id="pStudentId" type="text" placeholder="เช่น 6800000001"></label>
   <label class="small" style="display:block;margin-top:8px">ชื่อ-สกุล<input id="pName" type="text" placeholder="เช่น นางสาวสมใจ วิศวกรรม"></label>
   <label class="small" style="display:block;margin-top:8px">กลุ่มเรียน (Section)<input id="pSection" type="text" placeholder="เช่น Sec 01"></label>
   <div class="actions" style="margin-top:14px">
@@ -198,8 +200,22 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
   </div>
 </dialog>
 
+<dialog id="cloudDlg">
+  <h2 style="margin-top:0">⚙️ ตั้งค่าลิงก์ Google Apps Script (สำหรับอาจารย์)</h2>
+  <p class="muted">วาง URL ของ Web App ที่ Deploy จาก <code>CSAI2401_CloudAuthSync.gs</code> (ลงท้ายด้วย <code>/exec</code>) หรือใส่ถาวรในไฟล์ <code>csai2104/cloud-config.js</code></p>
+  <label class="small">Apps Script Web App URL<input id="cloudUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec"></label>
+  <div id="cloudTestMsg" style="margin-top:8px"></div>
+  <div class="actions" style="margin-top:14px">
+    <button id="testCloudBtn" class="warnBtn" type="button">ทดสอบการเชื่อมต่อ</button>
+    <button id="saveCloudBtn" class="good" type="button">บันทึก URL บนเครื่องนี้</button>
+    <button id="closeCloudBtn" class="secondary" type="button">ปิด</button>
+  </div>
+</dialog>
+
+<script src="./cloud-config.js"></script>
 <script src="./core.js"></script>
 <script src="./curriculum.js"></script>
+<script src="./cloud-sync.js"></script>
 <script src="./legacy-bridge.js"></script>
 <script>
 (function () {
@@ -375,11 +391,142 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
             : 'แต่ละสัปดาห์ต้องผ่านครบทั้ง 3 ส่วน (Quiz 10→5 + Lab & Artifact + Reflection 3 ประโยค) และตรวจยืนยัน Storage read-back สำเร็จ';
   }
 
+  function renderAuthBar() {
+    const bar = $('authBar');
+    if (!bar || !window.CSAICloud) return;
+    const cfg = CSAICloud.getConfig();
+    const sess = CSAICloud.getSession();
+    const syncSt = CSAICloud.getSyncStatus();
+    const badgeCls = syncSt.status === 'synced' ? 'ok' : syncSt.status === 'error' ? 'bad' : 'warn';
+
+    if (sess && sess.student) {
+      bar.innerHTML =
+        '<div class="toolbar">' +
+          '<div>' +
+            '<b>🎓 ' + esc(sess.student.studentId) + (sess.student.name ? ' · ' + esc(sess.student.name) : '') + '</b>' +
+            ' <span class="badge">' + esc(sess.student.section || 'Sec 01') + '</span>' +
+            ' <span class="badge ' + badgeCls + '">' + esc(syncSt.message || (sess.mode === 'cloud' ? 'เชื่อมต่อ Google Sheets แล้ว' : 'แยกบัญชีในเครื่องแล้ว')) + '</span>' +
+          '</div>' +
+          '<div class="actions">' +
+            (sess.mode === 'cloud' ? '<button type="button" class="secondary" id="cloudSyncNowBtn">☁️ ซิงก์ขึ้นชีต</button>' : '') +
+            '<button type="button" class="secondary" id="logoutBtn">🚪 ออกจากระบบ</button>' +
+          '</div>' +
+        '</div>';
+      if ($('cloudSyncNowBtn')) {
+        $('cloudSyncNowBtn').onclick = async () => {
+          await CSAICloud.syncNow();
+          renderAuthBar();
+        };
+      }
+      $('logoutBtn').onclick = () => {
+        CSAICloud.logout();
+        activeScenarioId = null;
+        lastStepFeedback = null;
+        lastQuizResult = null;
+        render();
+      };
+      return;
+    }
+
+    bar.innerHTML =
+      '<div class="toolbar">' +
+        '<div>' +
+          (cfg.configured
+            ? '<b>🔐 กรุณาเข้าสู่ระบบด้วยรหัสนักศึกษา 10 หลัก + PIN</b> <span class="badge ok">เชื่อมต่อ Google Sheets พร้อมใช้งาน</span>'
+            : '<b>💻 โหมดฝึกในเครื่อง</b> <span class="small">ยังไม่ได้ตั้งค่า URL ของ Google Sheets — เข้าสู่ระบบด้วยรหัสนักศึกษาเพื่อแยกข้อมูลบนเครื่องห้องแล็บได้</span>') +
+        '</div>' +
+        '<div class="actions">' +
+          (!cfg.configured ? '<button type="button" class="warnBtn" id="openLocalLoginBtn">🔐 เข้าสู่ระบบนักศึกษา</button>' : '') +
+          '<button type="button" class="secondary" id="openCloudCfgBtn">⚙️ ตั้งค่า Google Sheets</button>' +
+        '</div>' +
+      '</div>';
+
+    if ($('openLocalLoginBtn')) {
+      $('openLocalLoginBtn').onclick = () => renderLoginPanel(false);
+    }
+    if ($('openCloudCfgBtn')) {
+      $('openCloudCfgBtn').onclick = () => {
+        $('cloudUrlInput').value = cfg.apiUrl || '';
+        $('cloudTestMsg').innerHTML = '';
+        $('cloudDlg').showModal();
+      };
+    }
+  }
+
+  function loginErrorText(res) {
+    const r = (res && res.reason) || '';
+    const map = {
+      'invalid-student-id': 'กรุณากรอกรหัสนักศึกษาให้ถูกต้อง (ตัวเลข 8–13 หลัก เช่น 6800000001)',
+      'student-not-in-roster': 'ไม่พบรหัสนักศึกษานี้ในรายชื่อวิชา CSAI2401 กรุณาตรวจสอบตัวเลขหรือแจ้งอาจารย์',
+      'student-inactive': 'บัญชีนักศึกษานี้ถูกระงับสิทธิ์ชั่วคราว กรุณาติดต่ออาจารย์',
+      'pin-required': 'กรุณากรอกรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)',
+      'pin-setup-required': 'การเข้าสู่ระบบครั้งแรก: กรุณาตั้งรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก) เพื่อใช้ในครั้งถัดไป',
+      'wrong-pin': 'รหัส PIN ไม่ถูกต้อง (หากลืม PIN แจ้งอาจารย์ให้รีเซ็ตในชีต Roster ได้)',
+      'network-error': 'ไม่สามารถเชื่อมต่อ Google Sheets ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+    };
+    return map[r] || ('เข้าสู่ระบบไม่สำเร็จ (' + esc(r || 'unknown') + ')');
+  }
+
+  function renderLoginPanel(isMandatory) {
+    const cfg = CSAICloud.getConfig();
+    const panel = $('missionPanel');
+    panel.innerHTML =
+      '<div style="max-width:520px;margin:8px auto">' +
+        '<div class="weekNo">CSAI2401 · STUDENT LOGIN</div>' +
+        '<h2 style="margin:4px 0 8px">🔐 เข้าสู่ระบบเรียน CSAI2401 Learning Lab</h2>' +
+        '<p class="muted">' + (cfg.configured
+          ? 'กรอกรหัสนักศึกษา 10 หลักเพื่อตรวจสอบสิทธิ์จากรายชื่อใน Google Sheets และซิงก์ความคืบหน้าข้ามเครื่องอัตโนมัติ (เข้าครั้งแรกตั้ง PIN 4–6 หลักของตนเองได้เลย)'
+          : 'โหมดแยกบัญชีในเครื่อง: กรอกรหัสนักศึกษาเพื่อแยกพื้นที่เก็บข้อมูลออกจากเพื่อนบนเครื่องห้องแล็บ') + '</p>' +
+        '<label class="small" style="display:block;margin-top:10px"><b>รหัสนักศึกษา (10 หลัก)</b>' +
+          '<input id="loginSid" type="text" inputmode="numeric" autocomplete="username" placeholder="เช่น 6800000001">' +
+        '</label>' +
+        (cfg.configured
+          ? '<label class="small" style="display:block;margin-top:10px"><b>รหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก · เข้าครั้งแรกเป็นการตั้ง PIN)</b>' +
+              '<input id="loginPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="เช่น 2401">' +
+            '</label>'
+          : '<label class="small" style="display:block;margin-top:10px"><b>ชื่อ-สกุล (สำหรับแนบใน Portfolio)</b>' +
+              '<input id="loginLocalName" type="text" placeholder="เช่น นางสาวสมใจ วิศวกรรม">' +
+            '</label>') +
+        '<div class="actions" style="margin-top:14px">' +
+          '<button type="button" id="doLoginBtn" class="good">เข้าสู่ระบบ</button>' +
+          (!isMandatory ? '<button type="button" id="cancelLoginBtn" class="secondary">กลับหน้าบทเรียน</button>' : '') +
+        '</div>' +
+        '<div id="loginMsg"></div>' +
+      '</div>';
+
+    $('doLoginBtn').onclick = async () => {
+      const sid = $('loginSid').value.trim();
+      const pin = $('loginPin') ? $('loginPin').value.trim() : '';
+      const localName = $('loginLocalName') ? $('loginLocalName').value.trim() : '';
+      $('doLoginBtn').disabled = true;
+      $('loginMsg').innerHTML = '<div class="feedback warn">กำลังตรวจสอบข้อมูล…</div>';
+      const res = await CSAICloud.login(sid, pin, localName);
+      if (!res || !res.ok) {
+        $('doLoginBtn').disabled = false;
+        $('loginMsg').innerHTML = '<div class="feedback bad">' + esc(loginErrorText(res)) + '</div>';
+        return;
+      }
+      render();
+    };
+    if ($('cancelLoginBtn')) {
+      $('cancelLoginBtn').onclick = () => render();
+    }
+  }
+
   function render() {
+    renderAuthBar();
     renderMap();
     const st = state();
     const data = getWeekData(week);
     const panel = $('missionPanel');
+
+    if (window.CSAICloud) {
+      const cfg = CSAICloud.getConfig();
+      if (cfg.configured && cfg.requireLogin && !CSAICloud.getSession()) {
+        renderLoginPanel(true);
+        return;
+      }
+    }
 
     if (!data) {
       panel.innerHTML = '<div class="feedback bad">ไม่พบข้อมูลสัปดาห์ที่ ' + esc(week) + '</div>';
@@ -1117,16 +1264,45 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     downloadFile('csai2401_' + idTag + 'progress.csv', csv, 'text/csv;charset=utf-8');
   };
 
-  $('syncBtn').onclick = () => {
+  $('testCloudBtn').onclick = async () => {
+    const u = $('cloudUrlInput').value.trim();
+    $('cloudTestMsg').innerHTML = '<div class="feedback warn">กำลังทดสอบการเชื่อมต่อ…</div>';
+    const res = await CSAICloud.checkHealth(u);
+    if (res && res.ok) {
+      $('cloudTestMsg').innerHTML = '<div class="feedback ok">✓ เชื่อมต่อสำเร็จ (' + esc(res.course || 'CSAI2401') + ' · รายชื่อใน Roster: ' + esc(res.rosterCount) + ' คน)</div>';
+    } else {
+      $('cloudTestMsg').innerHTML = '<div class="feedback bad">เชื่อมต่อไม่สำเร็จ: ' + esc((res && (res.message || res.reason)) || 'ตรวจสอบ URL หรือสิทธิ์ Who has access: Anyone') + '</div>';
+    }
+  };
+  $('saveCloudBtn').onclick = () => {
+    const r = CSAICloud.setCustomApiUrl($('cloudUrlInput').value.trim());
+    if (!r.ok) {
+      $('cloudTestMsg').innerHTML = '<div class="feedback bad">URL ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com/macros/s/ และลงท้ายด้วย /exec</div>';
+      return;
+    }
+    $('cloudDlg').close();
+    render();
+  };
+  $('closeCloudBtn').onclick = () => $('cloudDlg').close();
+
+  $('syncBtn').onclick = async () => {
     if (window.CSAILegacy && typeof window.CSAILegacy.sync === 'function') {
       window.CSAILegacy.sync();
+    }
+    if (window.CSAICloud && CSAICloud.getSession() && CSAICloud.getSession().mode === 'cloud') {
+      await CSAICloud.syncNow();
     }
     render();
   };
 
   window.addEventListener('csai2401:legacy-imported', () => render());
   window.addEventListener('csai2401:legacy-sync', () => render());
+  window.addEventListener('csai2401:cloud-status', () => renderAuthBar());
+  window.addEventListener('csai2401:auth-changed', () => render());
 
+  if (window.CSAICloud && typeof window.CSAICloud.restoreSession === 'function') {
+    CSAICloud.restoreSession();
+  }
   if (window.CSAILegacy && typeof window.CSAILegacy.sync === 'function') {
     window.CSAILegacy.sync();
   }
