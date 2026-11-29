@@ -211,6 +211,7 @@ function doGet(e) {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const pSheet = ss.getSheetByName("Players");
       const sSheet = ss.getSheetByName("Submissions");
+      const prSheet = ss.getSheetByName("StageProgress");
 
       const students = {};
       Object.keys(COURSE_ROSTER).forEach(function(sid) {
@@ -219,6 +220,7 @@ function doGet(e) {
           studentName: COURSE_ROSTER[sid],
           unlockedStage: 1,
           submittedCount: 0,
+          inProgressCount: 0,
           totalScore: 0,
           lastStageCode: "",
           updatedAt: "",
@@ -237,6 +239,50 @@ function doGet(e) {
         }
       }
 
+      // 1) โหลดสถานะความคืบหน้ากลางทาง (Q / L / R) จากชีต StageProgress ก่อน
+      if (prSheet && prSheet.getLastRow() > 1) {
+        const prRows = prSheet.getDataRange().getValues();
+        for (let i = 1; i < prRows.length; i++) {
+          const sid = String(prRows[i][1] || "").trim();
+          if (!sid || !students[sid]) continue;
+          const stageCode = String(prRows[i][3] || "").trim();
+          const stageOrder = STAGE_ORDER_MAP[stageCode];
+          if (!stageOrder) continue;
+          const isBoss = stageCode.indexOf("BOSS") === 0;
+          const phaseStatus = String(prRows[i][4] || "QUIZ_DONE").trim();
+          const quizDone = String(prRows[i][5]).toLowerCase() === "true" || prRows[i][5] === true;
+          const labDone = String(prRows[i][6]).toLowerCase() === "true" || prRows[i][6] === true;
+          const refDone = String(prRows[i][7]).toLowerCase() === "true" || prRows[i][7] === true;
+          const tsText = prRows[i][0] ? new Date(prRows[i][0]).toLocaleString("th-TH") : "";
+          students[sid].stages[stageOrder] = {
+            stageOrder: stageOrder,
+            stageCode: stageCode,
+            status: phaseStatus,
+            quizDone: quizDone,
+            labDone: labDone,
+            refDone: refDone,
+            quizScore: Number(prRows[i][8] || 0),
+            quizMax: isBoss ? 250 : 100,
+            labScore: Number(prRows[i][9] || 0),
+            labMax: isBoss ? 150 : 60,
+            labLevel: Number(String(prRows[i][10] || "0").replace(/[^0-9]/g, "")) || 0,
+            refScore: 0,
+            refMax: isBoss ? 100 : 40,
+            refLevel: 0,
+            totalStageScore: Number(prRows[i][8] || 0) + Number(prRows[i][9] || 0),
+            maxStageScore: isBoss ? 500 : 200,
+            reviewFlag: "IN_PROGRESS",
+            matchedKeywords: [],
+            labText: String(prRows[i][11] || ""),
+            refText: String(prRows[i][12] || ""),
+            timestamp: tsText
+          };
+          if (!students[sid].lastStageCode) students[sid].lastStageCode = stageCode;
+          if (tsText) students[sid].updatedAt = tsText;
+        }
+      }
+
+      // 2) ทับด้วยข้อมูลการส่งงานฉบับสมบูรณ์ (COMPLETE) จากชีต Submissions
       if (sSheet && sSheet.getLastRow() > 1) {
         const sRows = sSheet.getDataRange().getValues();
         for (let i = 1; i < sRows.length; i++) {
@@ -253,6 +299,10 @@ function doGet(e) {
           students[sid].stages[stageOrder] = {
             stageOrder: stageOrder,
             stageCode: stageCode,
+            status: "COMPLETE",
+            quizDone: true,
+            labDone: true,
+            refDone: true,
             quizScore: Number(sRows[i][4] || 0),
             quizMax: isBoss ? 250 : 100,
             labScore: Number(sRows[i][5] || 0),
@@ -274,17 +324,26 @@ function doGet(e) {
         }
       }
 
-      // คำนวณยอดรวมและจำนวนด่านที่ส่งจริงจาก stages ให้แม่นยำ
+      // คำนวณยอดรวม (เฉพาะด่านที่ COMPLETE) และจำนวนด่านที่ค้างกลางทาง (inProgressCount)
       Object.keys(students).forEach(function(sid) {
         const stObj = students[sid];
         const stageKeys = Object.keys(stObj.stages);
         let sum = 0;
+        let completedCount = 0;
+        let inProgCount = 0;
         let maxClearedOrder = 0;
         stageKeys.forEach(function(k) {
-          sum += Number(stObj.stages[k].totalStageScore || 0);
-          maxClearedOrder = Math.max(maxClearedOrder, Number(k));
+          const rec = stObj.stages[k];
+          if (rec.status === "COMPLETE") {
+            completedCount++;
+            sum += Number(rec.totalStageScore || 0);
+            maxClearedOrder = Math.max(maxClearedOrder, Number(k));
+          } else {
+            inProgCount++;
+          }
         });
-        stObj.submittedCount = stageKeys.length;
+        stObj.submittedCount = completedCount;
+        stObj.inProgressCount = inProgCount;
         stObj.totalScore = sum;
         stObj.unlockedStage = Math.max(stObj.unlockedStage, Math.min(20, maxClearedOrder + 1));
       });
@@ -391,15 +450,54 @@ function doPost(e) {
     const officialName = COURSE_ROSTER[studentId];
 
     const stageCode = String(data.stageCode || "").trim();
-    if (!STAGE_ORDER_MAP[stageCode]) {
+    const stageOrder = STAGE_ORDER_MAP[stageCode];
+    if (!stageOrder) {
       return jsonResponse({ status: "error", message: "Unknown stageCode: " + stageCode });
     }
 
     const isBoss = stageCode.indexOf("BOSS") === 0;
     const quizMax = isBoss ? 250 : 100;
     const quizScore = Math.max(0, Math.min(quizMax, Math.round(Number(data.quizScore || 0))));
-
     const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // โหมดบันทึกความคืบหน้าระหว่างทางแยก 3 ส่วน (QUIZ_DONE -> LAB_DONE -> COMPLETE)
+    if (String(data.action || "") === "checkpoint") {
+      const cp = String(data.checkpoint || "QUIZ_DONE").toUpperCase();
+      if (cp !== "QUIZ_DONE" && cp !== "LAB_DONE") {
+        return jsonResponse({ status: "error", message: "Unknown checkpoint: " + cp });
+      }
+      const labText = String(data.labOutput || "");
+      const partialGrade = cp === "LAB_DONE"
+        ? evaluateSubmissionWithRubric(stageCode, isBoss, labText, "")
+        : { labScore: 0, labLevel: 0 };
+
+      upsertStageProgressRow(ss, {
+        studentId: studentId,
+        officialName: officialName,
+        stageCode: stageCode,
+        phaseStatus: cp,
+        quizDone: true,
+        labDone: cp === "LAB_DONE",
+        refDone: false,
+        quizScore: quizScore,
+        labScore: partialGrade.labScore,
+        labLevel: partialGrade.labLevel,
+        labText: labText,
+        refText: ""
+      });
+
+      const marker = cp === "LAB_DONE" ? "Q✓ L✓" : "Q✓";
+      upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, marker, true);
+
+      return jsonResponse({
+        status: "success",
+        mode: "checkpoint",
+        checkpoint: cp,
+        studentId: studentId,
+        stageCode: stageCode
+      });
+    }
+
     const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
     const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
 
@@ -442,8 +540,24 @@ function doPost(e) {
       pSheet.appendRow(summaryRow);
     }
 
-    // อัปเดตตาราง Matrix (29 คน × 19 ด่าน) อัตโนมัติทันทีที่ส่งงาน
-    upsertMatrixSheetRow(ss, studentId, officialName, STAGE_ORDER_MAP[stageCode], totalStageScore);
+    // อัปเดต StageProgress เป็น COMPLETE (ครบ Q✓ L✓ R✓)
+    upsertStageProgressRow(ss, {
+      studentId: studentId,
+      officialName: officialName,
+      stageCode: stageCode,
+      phaseStatus: "COMPLETE",
+      quizDone: true,
+      labDone: true,
+      refDone: true,
+      quizScore: quizScore,
+      labScore: grade.labScore,
+      labLevel: grade.labLevel,
+      labText: data.labOutput || "",
+      refText: data.reflectionText || ""
+    });
+
+    // อัปเดตตาราง Matrix (29 คน × 19 ด่าน) ด้วยคะแนนรวมตัวเลข
+    upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, totalStageScore, false);
 
     return jsonResponse({
       status: "success",
@@ -476,9 +590,80 @@ const SUBMISSIONS_HEADERS = [
   "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
 ];
 
+const PROGRESS_HEADERS = [
+  "UpdatedAt", "StudentID", "StudentName", "StageCode", "PhaseStatus",
+  "QuizDone", "LabDone", "RefDone", "QuizScore", "LabScore", "LabLevel", "LabDraft", "RefDraft"
+];
+
 const MATRIX_HEADERS = ["StudentID", "StudentName", "SubmittedCount", "TotalScore"].concat(STAGE_CODES);
 
-function upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, stageScore) {
+function phaseRank(status) {
+  if (status === "COMPLETE") return 3;
+  if (status === "LAB_DONE") return 2;
+  if (status === "QUIZ_DONE") return 1;
+  return 0;
+}
+
+function upsertStageProgressRow(ss, rec) {
+  const prSheet = ss.getSheetByName("StageProgress") || ss.insertSheet("StageProgress");
+  if (prSheet.getLastRow() === 0) {
+    prSheet.appendRow(PROGRESS_HEADERS);
+    prSheet.setFrozenRows(1);
+    prSheet.getRange(1, 1, 1, PROGRESS_HEADERS.length).setFontWeight("bold");
+  }
+
+  const rows = prSheet.getDataRange().getValues();
+  let existingIdx = -1;
+  let existingRow = null;
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][1] || "").trim() === rec.studentId && String(rows[i][3] || "").trim() === rec.stageCode) {
+      existingIdx = i + 1;
+      existingRow = rows[i];
+      break;
+    }
+  }
+
+  // ไม่ลดระดับสถานะ (เช่น ถ้าเคย COMPLETE แล้วมาเล่นซ้ำ Quiz จะยังคงสถานะ COMPLETE ไว้)
+  let finalStatus = rec.phaseStatus;
+  let quizDone = Boolean(rec.quizDone);
+  let labDone = Boolean(rec.labDone);
+  let refDone = Boolean(rec.refDone);
+  let finalQuizScore = Number(rec.quizScore || 0);
+  let finalLabScore = Number(rec.labScore || 0);
+  let finalLabLevel = Number(rec.labLevel || 0);
+  let finalLabText = String(rec.labText || "");
+  let finalRefText = String(rec.refText || "");
+
+  if (existingRow) {
+    const prevStatus = String(existingRow[4] || "");
+    if (phaseRank(prevStatus) > phaseRank(finalStatus)) {
+      finalStatus = prevStatus;
+      quizDone = true;
+      labDone = phaseRank(prevStatus) >= 2;
+      refDone = phaseRank(prevStatus) >= 3;
+      finalQuizScore = Math.max(finalQuizScore, Number(existingRow[8] || 0));
+      if (!finalLabText) finalLabText = String(existingRow[11] || "");
+      if (!finalRefText) finalRefText = String(existingRow[12] || "");
+      if (!finalLabScore) finalLabScore = Number(existingRow[9] || 0);
+      if (!finalLabLevel) finalLabLevel = Number(String(existingRow[10] || "0").replace(/[^0-9]/g, "")) || 0;
+    }
+  }
+
+  const rowValues = [
+    new Date(), rec.studentId, rec.officialName, rec.stageCode, finalStatus,
+    quizDone, labDone, refDone, finalQuizScore, finalLabScore,
+    finalLabLevel > 0 ? ("Level " + finalLabLevel) : "",
+    finalLabText, finalRefText
+  ];
+
+  if (existingIdx > 0) {
+    prSheet.getRange(existingIdx, 1, 1, PROGRESS_HEADERS.length).setValues([rowValues]);
+  } else {
+    prSheet.appendRow(rowValues);
+  }
+}
+
+function upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, cellValue, isCheckpointOnly) {
   const mSheet = ss.getSheetByName("Matrix") || ss.insertSheet("Matrix");
   if (mSheet.getLastRow() === 0) {
     mSheet.appendRow(MATRIX_HEADERS);
@@ -505,8 +690,20 @@ function upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, stageScor
     rowData[1] = officialName;
   }
 
-  // คอลัมน์ด่านเริ่มที่ index 4 (stageOrder 1 -> index 4)
-  rowData[3 + stageOrder] = Number(stageScore || 0);
+  const colIndex = 3 + stageOrder;
+  const curVal = rowData[colIndex];
+  const alreadyNumericDone = curVal !== "" && curVal !== null && curVal !== undefined && !isNaN(Number(curVal));
+
+  if (isCheckpointOnly) {
+    // อัปเดตเครื่องหมาย Q✓ / Q✓ L✓ เฉพาะกรณีที่ด่านนี้ยังไม่เคยส่งครบ (ไม่ทับคะแนนตัวเลขเดิม)
+    if (!alreadyNumericDone) {
+      if (!(curVal === "Q✓ L✓" && cellValue === "Q✓")) {
+        rowData[colIndex] = String(cellValue);
+      }
+    }
+  } else {
+    rowData[colIndex] = Number(cellValue || 0);
+  }
 
   let count = 0;
   let sum = 0;
@@ -527,13 +724,15 @@ function upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, stageScor
 }
 
 // ============================================================================
-// ฟังก์ชันสำหรับอาจารย์กด Run ครั้งเดียวใน Apps Script เพื่อสร้างทั้ง 3 แท็บ (Players, Submissions, Matrix)
+// ฟังก์ชันสำหรับอาจารย์กด Run ครั้งเดียวใน Apps Script เพื่อสร้างครบทั้ง 4 แท็บ:
+// Players, Submissions, StageProgress (Q/L/R) และ Matrix (29 คน × 19 ด่าน)
 // วิธีใช้: เลือกฟังก์ชัน "setupSheets" ที่แถบด้านบนของ Apps Script แล้วกด ▶ Run (เรียกใช้)
 // ============================================================================
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
   const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
+  const prSheet = ss.getSheetByName("StageProgress") || ss.insertSheet("StageProgress");
   const mSheet = ss.getSheetByName("Matrix") || ss.insertSheet("Matrix");
 
   if (pSheet.getLastRow() === 0) {
@@ -546,14 +745,32 @@ function setupSheets() {
     sSheet.setFrozenRows(1);
     sSheet.getRange(1, 1, 1, SUBMISSIONS_HEADERS.length).setFontWeight("bold");
   }
+  if (prSheet.getLastRow() === 0) {
+    prSheet.appendRow(PROGRESS_HEADERS);
+    prSheet.setFrozenRows(1);
+    prSheet.getRange(1, 1, 1, PROGRESS_HEADERS.length).setFontWeight("bold");
+  }
   if (mSheet.getLastRow() === 0) {
     mSheet.appendRow(MATRIX_HEADERS);
     mSheet.setFrozenRows(1);
     mSheet.getRange(1, 1, 1, MATRIX_HEADERS.length).setFontWeight("bold");
   }
 
-  // รวบรวมคะแนนเดิมจากชีต Submissions (ถ้ามีอยู่แล้ว) เพื่อเติมลง Matrix ย้อนหลังให้ครบ
-  const latestScoresBySid = {};
+  // รวบรวมสถานะกลางทางจาก StageProgress + คะแนนเต็มจาก Submissions เพื่อเติมลง Matrix ย้อนหลัง
+  const latestCellBySid = {};
+  if (prSheet.getLastRow() > 1) {
+    const prRows = prSheet.getDataRange().getValues();
+    for (let i = 1; i < prRows.length; i++) {
+      const sid = String(prRows[i][1] || "").trim();
+      const stageCode = String(prRows[i][3] || "").trim();
+      const order = STAGE_ORDER_MAP[stageCode];
+      const status = String(prRows[i][4] || "").trim();
+      if (!sid || !COURSE_ROSTER[sid] || !order) continue;
+      latestCellBySid[sid] = latestCellBySid[sid] || {};
+      if (status === "LAB_DONE") latestCellBySid[sid][order] = "Q✓ L✓";
+      else if (status === "QUIZ_DONE") latestCellBySid[sid][order] = "Q✓";
+    }
+  }
   if (sSheet.getLastRow() > 1) {
     const sRows = sSheet.getDataRange().getValues();
     for (let i = 1; i < sRows.length; i++) {
@@ -561,8 +778,8 @@ function setupSheets() {
       const stageCode = String(sRows[i][3] || "").trim();
       const order = STAGE_ORDER_MAP[stageCode];
       if (!sid || !COURSE_ROSTER[sid] || !order) continue;
-      latestScoresBySid[sid] = latestScoresBySid[sid] || {};
-      latestScoresBySid[sid][order] = Number(sRows[i][9] || 0);
+      latestCellBySid[sid] = latestCellBySid[sid] || {};
+      latestCellBySid[sid][order] = Number(sRows[i][9] || 0);
     }
   }
 
@@ -582,7 +799,7 @@ function setupSheets() {
     }
   });
 
-  // เติมรายชื่อนักศึกษาทั้ง 29 คนและอัปเดตคะแนนลงในชีต Matrix
+  // เติมรายชื่อนักศึกษาทั้ง 29 คนและอัปเดตสถานะ/คะแนนลงในชีต Matrix
   const existingMatrixRowById = {};
   const mRows = mSheet.getDataRange().getValues();
   for (let i = 1; i < mRows.length; i++) {
@@ -592,15 +809,18 @@ function setupSheets() {
 
   let addedMatrix = 0;
   Object.keys(COURSE_ROSTER).forEach(function(sid) {
-    const stageMap = latestScoresBySid[sid] || {};
+    const stageMap = latestCellBySid[sid] || {};
     const rowData = [sid, COURSE_ROSTER[sid], 0, 0];
     let count = 0;
     let sum = 0;
     for (let order = 1; order <= STAGE_CODES.length; order++) {
-      if (stageMap[order] !== undefined) {
-        rowData.push(stageMap[order]);
-        count++;
-        sum += stageMap[order];
+      const v = stageMap[order];
+      if (v !== undefined) {
+        rowData.push(v);
+        if (!isNaN(Number(v))) {
+          count++;
+          sum += Number(v);
+        }
       } else {
         rowData.push("");
       }
@@ -616,7 +836,7 @@ function setupSheets() {
     }
   });
 
-  Logger.log("setupSheets เสร็จสมบูรณ์! Players เพิ่ม " + addedPlayers + " คน, Matrix เพิ่ม " + addedMatrix + " คน (รองรับครบ 29 คน × 19 ด่าน)");
+  Logger.log("setupSheets เสร็จสมบูรณ์! สร้างครบ 4 แท็บ (Players, Submissions, StageProgress, Matrix) • Players เพิ่ม " + addedPlayers + " คน, Matrix เพิ่ม " + addedMatrix + " คน");
 }
 
 

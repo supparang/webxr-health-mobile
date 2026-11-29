@@ -2474,6 +2474,42 @@ function handleAnswerChoice(choiceObj, btnEl) {
   }
 }
 
+// บันทึก Checkpoint ความคืบหน้าแยก 3 ส่วน (QUIZ_DONE -> LAB_DONE -> COMPLETE) ขึ้น Google Sheets แบบเบื้องหลัง
+async function syncStageCheckpoint(checkpointType) {
+  if (!activeStage || !gasWebAppUrl || !gasWebAppUrl.startsWith("http")) return;
+  const student = getActiveStudent();
+  if (!student) return;
+  const effQuiz = getEffectiveQuizScoreForActiveStage();
+  const labVal = document.getElementById("lab-textarea") ? document.getElementById("lab-textarea").value.trim() : "";
+  const payload = JSON.stringify({
+    action: "checkpoint",
+    checkpoint: checkpointType,
+    studentId: student.id,
+    studentName: student.name,
+    playerName: student.id,
+    stageCode: activeStage.code,
+    isBoss: activeStage.isBoss,
+    quizScore: effQuiz,
+    labOutput: checkpointType === "LAB_DONE" ? labVal : ""
+  });
+  try {
+    await fetch(gasWebAppUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: payload
+    });
+  } catch (err) {
+    try {
+      await fetch(gasWebAppUrl, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload
+      });
+    } catch (e2) {}
+  }
+}
+
 function nextQuestion() {
   if (currentQIdx + 1 < 10) {
     currentQIdx++;
@@ -2482,6 +2518,7 @@ function nextQuestion() {
     quizFinished = true;
     setPhaseUI(2);
     liveEvaluateRubric();
+    syncStageCheckpoint("QUIZ_DONE");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 }
@@ -2575,6 +2612,7 @@ function proceedToReflection() {
   }
   setPhaseUI(3);
   liveEvaluateRubric();
+  syncStageCheckpoint("LAB_DONE");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
