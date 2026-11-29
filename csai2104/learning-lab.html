@@ -120,10 +120,16 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .feedback.ok{background:var(--okbg);border-color:var(--ok);color:#bdf6dc}
 .feedback.bad{background:var(--badbg);border-color:var(--bad);color:#ffd1d6}
 .feedback.warn{background:var(--warnbg);border-color:var(--warn);color:#ffeab0}
-.field,select,input[type=text],input[type=number]{
-  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
-  background:#07111f;color:var(--text);margin-top:6px;font:inherit;
+.field,select,input[type=text],input[type=password],input[type=number]{
+  width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;
+  background:#07111f;color:var(--text);margin-top:6px;font:inherit;font-size:15px;
 }
+.field:focus,select:focus,input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px #70a5ff33}
+[hidden]{display:none !important}
+#csai2401-legacy-bridge:not(.has-pending){display:none !important}
+.loginWrap{max-width:460px;margin:10px auto;padding:8px 4px}
+.loginWrap h2{margin:6px 0 8px;font-size:24px}
+.loginBtn{width:100%;padding:12px 16px;font-size:16px}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .codeBox{
@@ -149,35 +155,35 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 <main class="shell">
   <header class="top">
     <div class="brand">
-      <div class="muted">CSAI2401 · วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์ (CRU-OBE3 · 15 สัปดาห์)</div>
+      <div class="muted">CSAI2401 · วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์ (15 สัปดาห์)</div>
       <h1>ห้องเรียนปฏิบัติการ <small style="display:block;font-size:0.42em;color:var(--muted)">(Learning Lab · Quiz · Lab &amp; Artifact · Reflection)</small></h1>
-      <div class="muted">ความต้องการ (Need) → ข้อกำหนด (Requirement) → ออกแบบ (Design) → ทดสอบ (Test) → ปล่อยใช้ (Release) → เปลี่ยนแปลง (Change)</div>
-      <nav class="readingLink">
-        <a href="./">← กลับหน้าควบคุมภารกิจ (Mission Control)</a>
+      <nav class="readingLink" id="studentNav">
         <a href="reading-shelf.html">📚 หนังสืออ้างอิง (Reading Shelf)</a>
         <a href="w1-lab.html">🧪 W1 Engineering Studio</a>
+        <a href="./">หน้าควบคุมภารกิจ</a>
       </nav>
     </div>
-    <div class="toolbar">
+    <div class="toolbar" id="studentToolbar">
       <span class="pill">ผ่านแล้ว <b id="doneWeeks">0</b>/15</span>
       <span class="pill">ครบ 3 ส่วน <b id="doneParts">0</b>/45</span>
       <span class="pill">สถานะ <b id="currentStatus">—</b></span>
-      <span class="pill">ผลฝึกในเครื่อง • ไม่ใช่คะแนนทางการ • ตอบไทย/อังกฤษ/ผสมกันได้</span>
-      <button class="secondary" id="profileBtn">👤 ข้อมูลผู้เรียน</button>
-      <button class="secondary" id="exportJsonBtn">⬇ JSON</button>
-      <button class="secondary" id="exportCsvBtn">⬇ CSV</button>
+      <button class="secondary" id="profileBtn" hidden>👤 ข้อมูลผู้เรียน</button>
+      <button class="secondary" id="exportJsonBtn" title="สำรอง Portfolio เป็น JSON">⬇ JSON</button>
+      <button class="secondary" id="exportCsvBtn" title="สำรองความคืบหน้าเป็น CSV">⬇ CSV</button>
     </div>
   </header>
 
-  <section class="panel" id="authBar" style="padding:12px 16px"></section>
+  <section class="panel" id="loginHero" hidden></section>
+  <section class="panel" id="authBar" style="padding:12px 16px" hidden></section>
 
-  <section class="panel">
+  <section class="panel" id="mapPanel">
     <div class="toolbar">
       <div>
         <b>เส้นทางการเรียนรู้ 15 สัปดาห์ (Learning Map)</b>
-        <div class="muted" id="gateText">แต่ละสัปดาห์ต้องผ่านครบทั้ง 3 ส่วน (Quiz 10→5 + Lab &amp; Artifact + Reflection 3 ประโยค) และตรวจยืนยันการจัดเก็บข้อมูล (Storage)</div>
+        <div class="muted" id="gateText">แต่ละสัปดาห์ต้องผ่านครบทั้ง 3 ส่วน (Quiz 10→5 + Lab &amp; Artifact + Reflection 3 ประโยค)</div>
       </div>
-      <button class="secondary" id="syncBtn">🔄 ตรวจสอบความคืบหน้า</button>
+      <span class="small">ผลฝึกในเครื่อง &amp; ซิงก์ชีตอาจารย์ • ตอบไทย/อังกฤษ/ผสมกันได้</span>
+      <button class="secondary" id="syncBtn" hidden>🔄 ตรวจสอบความคืบหน้า</button>
     </div>
     <div id="gateStatus" class="gateStatus" aria-label="สถานะด่านบอส (Boss Gates)"></div>
     <div class="map" id="map"></div>
@@ -391,6 +397,8 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
             : 'แต่ละสัปดาห์ต้องผ่านครบทั้ง 3 ส่วน (Quiz 10→5 + Lab & Artifact + Reflection 3 ประโยค) และตรวจยืนยัน Storage read-back สำเร็จ';
   }
 
+  const isTeacherView = params.get('teacher') === '1';
+
   function renderAuthBar() {
     const bar = $('authBar');
     if (!bar || !window.CSAICloud) return;
@@ -400,15 +408,16 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     const badgeCls = syncSt.status === 'synced' ? 'ok' : syncSt.status === 'error' ? 'bad' : 'warn';
 
     if (sess && sess.student) {
+      bar.hidden = false;
       bar.innerHTML =
         '<div class="toolbar">' +
           '<div>' +
             '<b>🎓 ' + esc(sess.student.studentId) + (sess.student.name ? ' · ' + esc(sess.student.name) : '') + '</b>' +
             ' <span class="badge">' + esc(sess.student.section || 'Sec 01') + '</span>' +
-            ' <span class="badge ' + badgeCls + '">' + esc(syncSt.message || (sess.mode === 'cloud' ? 'เชื่อมต่อ Google Sheets แล้ว' : 'แยกบัญชีในเครื่องแล้ว')) + '</span>' +
+            ' <span class="badge ' + badgeCls + '">' + esc(syncSt.message || (sess.mode === 'cloud' ? 'บันทึกขึ้นชีตอาจารย์แล้ว' : 'แยกบัญชีในเครื่องแล้ว')) + '</span>' +
           '</div>' +
           '<div class="actions">' +
-            (sess.mode === 'cloud' ? '<button type="button" class="secondary" id="cloudSyncNowBtn">☁️ ซิงก์ขึ้นชีต</button>' : '') +
+            (sess.mode === 'cloud' ? '<button type="button" class="secondary" id="cloudSyncNowBtn">☁️ ซิงก์</button>' : '') +
             '<button type="button" class="secondary" id="logoutBtn">🚪 ออกจากระบบ</button>' +
           '</div>' +
         '</div>';
@@ -428,16 +437,19 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
       return;
     }
 
+    if (cfg.configured && cfg.requireLogin) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      return;
+    }
+
+    bar.hidden = false;
     bar.innerHTML =
       '<div class="toolbar">' +
-        '<div>' +
-          (cfg.configured
-            ? '<b>🔐 กรุณาเข้าสู่ระบบด้วยรหัสนักศึกษา 10 หลัก + PIN</b> <span class="badge ok">เชื่อมต่อ Google Sheets พร้อมใช้งาน</span>'
-            : '<b>💻 โหมดฝึกในเครื่อง</b> <span class="small">ยังไม่ได้ตั้งค่า URL ของ Google Sheets — เข้าสู่ระบบด้วยรหัสนักศึกษาเพื่อแยกข้อมูลบนเครื่องห้องแล็บได้</span>') +
-        '</div>' +
+        '<div><b>💻 โหมดฝึกในเครื่อง</b> <span class="small">เข้าสู่ระบบด้วยรหัสนักศึกษาเพื่อแยกข้อมูลบนเครื่องห้องแล็บ</span></div>' +
         '<div class="actions">' +
-          (!cfg.configured ? '<button type="button" class="warnBtn" id="openLocalLoginBtn">🔐 เข้าสู่ระบบนักศึกษา</button>' : '') +
-          '<button type="button" class="secondary" id="openCloudCfgBtn">⚙️ ตั้งค่า Google Sheets</button>' +
+          '<button type="button" class="warnBtn" id="openLocalLoginBtn">🔐 เข้าสู่ระบบนักศึกษา</button>' +
+          (isTeacherView || !cfg.configured ? '<button type="button" class="secondary" id="openCloudCfgBtn">⚙️ ตั้งค่า Google Sheets</button>' : '') +
         '</div>' +
       '</div>';
 
@@ -469,37 +481,52 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 
   function renderLoginPanel(isMandatory) {
     const cfg = CSAICloud.getConfig();
-    const panel = $('missionPanel');
-    panel.innerHTML =
-      '<div style="max-width:520px;margin:8px auto">' +
-        '<div class="weekNo">CSAI2401 · STUDENT LOGIN</div>' +
-        '<h2 style="margin:4px 0 8px">🔐 เข้าสู่ระบบเรียน CSAI2401 Learning Lab</h2>' +
-        '<p class="muted">' + (cfg.configured
-          ? 'กรอกรหัสนักศึกษา 10 หลักเพื่อตรวจสอบสิทธิ์จากรายชื่อใน Google Sheets และซิงก์ความคืบหน้าข้ามเครื่องอัตโนมัติ (เข้าครั้งแรกตั้ง PIN 4–6 หลักของตนเองได้เลย)'
-          : 'โหมดแยกบัญชีในเครื่อง: กรอกรหัสนักศึกษาเพื่อแยกพื้นที่เก็บข้อมูลออกจากเพื่อนบนเครื่องห้องแล็บ') + '</p>' +
+    const hero = $('loginHero');
+    hero.hidden = false;
+    if (isMandatory) {
+      $('studentToolbar').hidden = true;
+      $('studentNav').hidden = true;
+      $('mapPanel').hidden = true;
+      $('missionPanel').hidden = true;
+    }
+
+    hero.innerHTML =
+      '<form class="loginWrap" id="loginForm">' +
+        '<div class="toolbar">' +
+          '<span class="weekNo">CSAI2401 · STUDENT LOGIN</span>' +
+          (cfg.configured ? '<span class="badge ok">● เชื่อมต่อระบบรายวิชาพร้อมใช้งาน</span>' : '<span class="badge warn">โหมดในเครื่อง</span>') +
+        '</div>' +
+        '<h2>🔐 เข้าสู่ระบบเรียน CSAI2401</h2>' +
+        '<p class="muted" style="margin:0 0 12px">' + (cfg.configured
+          ? 'กรอกรหัสนักศึกษา 10 หลัก และ PIN ส่วนตัว (เข้าครั้งแรกเป็นการตั้ง PIN 4–6 หลักของตนเอง)'
+          : 'กรอกรหัสนักศึกษาเพื่อแยกพื้นที่เก็บข้อมูลบนเครื่องนี้') + '</p>' +
         '<label class="small" style="display:block;margin-top:10px"><b>รหัสนักศึกษา (10 หลัก)</b>' +
-          '<input id="loginSid" type="text" inputmode="numeric" autocomplete="username" placeholder="เช่น 6800000001">' +
+          '<input id="loginSid" type="text" inputmode="numeric" autocomplete="username" required placeholder="เช่น 6800000001">' +
         '</label>' +
         (cfg.configured
-          ? '<label class="small" style="display:block;margin-top:10px"><b>รหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก · เข้าครั้งแรกเป็นการตั้ง PIN)</b>' +
-              '<input id="loginPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="เช่น 2401">' +
+          ? '<label class="small" style="display:block;margin-top:12px"><b>รหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)</b>' +
+              '<input id="loginPin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required placeholder="เข้าครั้งแรกตั้ง PIN 4–6 หลักของตนเอง">' +
             '</label>'
-          : '<label class="small" style="display:block;margin-top:10px"><b>ชื่อ-สกุล (สำหรับแนบใน Portfolio)</b>' +
+          : '<label class="small" style="display:block;margin-top:12px"><b>ชื่อ-สกุล</b>' +
               '<input id="loginLocalName" type="text" placeholder="เช่น นางสาวสมใจ วิศวกรรม">' +
             '</label>') +
-        '<div class="actions" style="margin-top:14px">' +
-          '<button type="button" id="doLoginBtn" class="good">เข้าสู่ระบบ</button>' +
-          (!isMandatory ? '<button type="button" id="cancelLoginBtn" class="secondary">กลับหน้าบทเรียน</button>' : '') +
+        '<div class="actions" style="margin-top:16px">' +
+          '<button type="submit" id="doLoginBtn" class="good loginBtn">เข้าสู่ระบบเรียน</button>' +
+          (!isMandatory ? '<button type="button" id="cancelLoginBtn" class="secondary" style="width:100%">กลับหน้าบทเรียน</button>' : '') +
         '</div>' +
         '<div id="loginMsg"></div>' +
-      '</div>';
+        (isTeacherView
+          ? '<div style="margin-top:12px;text-align:right"><button type="button" class="secondary" id="teacherCloudBtn" style="font-size:12px;padding:6px 10px">⚙️ ตั้งค่า Google Sheets (อาจารย์)</button></div>'
+          : '') +
+      '</form>';
 
-    $('doLoginBtn').onclick = async () => {
+    $('loginForm').onsubmit = async (ev) => {
+      ev.preventDefault();
       const sid = $('loginSid').value.trim();
       const pin = $('loginPin') ? $('loginPin').value.trim() : '';
       const localName = $('loginLocalName') ? $('loginLocalName').value.trim() : '';
       $('doLoginBtn').disabled = true;
-      $('loginMsg').innerHTML = '<div class="feedback warn">กำลังตรวจสอบข้อมูล…</div>';
+      $('loginMsg').innerHTML = '<div class="feedback warn">กำลังตรวจสอบรายชื่อ…</div>';
       const res = await CSAICloud.login(sid, pin, localName);
       if (!res || !res.ok) {
         $('doLoginBtn').disabled = false;
@@ -509,16 +536,22 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
       render();
     };
     if ($('cancelLoginBtn')) {
-      $('cancelLoginBtn').onclick = () => render();
+      $('cancelLoginBtn').onclick = () => {
+        hero.hidden = true;
+        render();
+      };
+    }
+    if ($('teacherCloudBtn')) {
+      $('teacherCloudBtn').onclick = () => {
+        $('cloudUrlInput').value = cfg.apiUrl || '';
+        $('cloudTestMsg').innerHTML = '';
+        $('cloudDlg').showModal();
+      };
     }
   }
 
   function render() {
     renderAuthBar();
-    renderMap();
-    const st = state();
-    const data = getWeekData(week);
-    const panel = $('missionPanel');
 
     if (window.CSAICloud) {
       const cfg = CSAICloud.getConfig();
@@ -527,6 +560,20 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
         return;
       }
     }
+
+    $('loginHero').hidden = true;
+    $('studentToolbar').hidden = false;
+    $('studentNav').hidden = false;
+    $('mapPanel').hidden = false;
+    $('missionPanel').hidden = false;
+    const sess = window.CSAICloud ? CSAICloud.getSession() : null;
+    $('profileBtn').hidden = Boolean(sess && sess.mode === 'cloud');
+    $('syncBtn').hidden = Boolean(sess && sess.mode === 'cloud');
+
+    renderMap();
+    const st = state();
+    const data = getWeekData(week);
+    const panel = $('missionPanel');
 
     if (!data) {
       panel.innerHTML = '<div class="feedback bad">ไม่พบข้อมูลสัปดาห์ที่ ' + esc(week) + '</div>';
