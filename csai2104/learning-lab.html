@@ -168,8 +168,6 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
       <span class="pill">ครบ 3 ส่วน <b id="doneParts">0</b>/45</span>
       <span class="pill">สถานะ <b id="currentStatus">—</b></span>
       <button class="secondary" id="profileBtn" hidden>👤 ข้อมูลผู้เรียน</button>
-      <button class="secondary" id="exportJsonBtn" title="สำรอง Portfolio เป็น JSON">⬇ JSON</button>
-      <button class="secondary" id="exportCsvBtn" title="สำรองความคืบหน้าเป็น CSV">⬇ CSV</button>
     </div>
   </header>
 
@@ -643,8 +641,8 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
         ? '<div class="feedback ok" style="margin-top:14px">' +
             '<div class="toolbar">' +
               '<div><b>🎉 ผ่านสัปดาห์ที่ ' + week + ' ครบทั้ง 3 ส่วน (Quiz + Lab + Reflection) แล้ว!</b>' +
-              '<div class="small" style="color:#d1fae5">ยืนยันการบันทึกด้วย read-back verification แล้ว ' + (week < 15 ? '· สัปดาห์ที่ ' + (week + 1) + ' พร้อมใช้งาน' : '· ครบทุก 15 สัปดาห์แล้ว! สามารถ Export Portfolio ส่งอาจารย์ได้ทันที') + '</div></div>' +
-              (week < 15 ? '<button class="good" id="nextWeekBtn">ไปสัปดาห์ที่ ' + (week + 1) + ' →</button>' : '<button class="good" id="exportFinalBtn">⬇ Export Final Portfolio</button>') +
+              '<div class="small" style="color:#d1fae5">ยืนยันการบันทึกแล้ว ' + (week < 15 ? '· สัปดาห์ที่ ' + (week + 1) + ' พร้อมใช้งาน' : '· ครบทุก 15 สัปดาห์แล้ว! ผลคะแนนถูกบันทึกขึ้นระบบอาจารย์เรียบร้อยแล้ว') + '</div></div>' +
+              (week < 15 ? '<button class="good" id="nextWeekBtn">ไปสัปดาห์ที่ ' + (week + 1) + ' →</button>' : '<span class="badge ok">ครบหลักสูตร 15 สัปดาห์ ✓</span>') +
             '</div>' +
           '</div>'
         : '');
@@ -668,9 +666,6 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
         updateUrl();
         render();
       };
-    }
-    if ($('exportFinalBtn')) {
-      $('exportFinalBtn').onclick = () => $('exportJsonBtn').click();
     }
 
     if (activeTab === 'quiz') renderQuizTab(data, st);
@@ -1300,18 +1295,6 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     renderHeader();
   };
   $('closeProfileBtn').onclick = () => $('profileDlg').close();
-
-  $('exportJsonBtn').onclick = () => {
-    const rep = CSAICore.exportReport(CSAICurriculum);
-    const idTag = (rep.profile && rep.profile.studentId ? rep.profile.studentId.replace(/[^a-zA-Z0-9_-]/g, '') + '_' : '');
-    downloadFile('csai2401_' + idTag + 'portfolio.json', JSON.stringify(rep, null, 2), 'application/json;charset=utf-8');
-  };
-  $('exportCsvBtn').onclick = () => {
-    const rep = CSAICore.exportReport(CSAICurriculum);
-    const csv = CSAICore.exportCSV(CSAICurriculum);
-    const idTag = (rep.profile && rep.profile.studentId ? rep.profile.studentId.replace(/[^a-zA-Z0-9_-]/g, '') + '_' : '');
-    downloadFile('csai2401_' + idTag + 'progress.csv', csv, 'text/csv;charset=utf-8');
-  };
 
   $('testCloudBtn').onclick = async () => {
     const u = $('cloudUrlInput').value.trim();
