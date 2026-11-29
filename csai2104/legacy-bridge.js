@@ -31,10 +31,14 @@
       read(value) { return String(value || '').toLowerCase() === 'cleared'; },
     },
     {
+      id: 'w4', label: 'W4', title: 'Stakeholder Chaos', key: 'csai2104_w4',
+      href: 'learning-lab.html?week=4',
+      read(value) { return String(value || '').toLowerCase() === 'cleared'; },
+    },
+    {
       id: 'w5', label: 'W5', title: 'Hidden Requirement', key: 'csai2104_w5',
       href: 'learning-lab.html?week=5',
       read(value) { return String(value || '').toLowerCase() === 'cleared'; },
-      note: 'W4 stakeholder work is retained as a supplementary legacy activity.',
     },
     {
       id: 'b1', label: 'B1', title: 'False Success Gate', key: 'csai2104_b1_cleared',
@@ -206,7 +210,7 @@
     root.setAttribute('aria-label', 'CSAI2401 legacy progress bridge');
     root.innerHTML = `
       <div class="csai2401-legacy-head">
-        <div><span class="csai2401-legacy-kicker">CSAI2401 · เชื่อมความก้าวหน้า (Progress Bridge)</span>
+        <div><span class="csai2401-legacy-kicker">CSAI2401 · PROGRESS BRIDGE</span>
           <strong>ย้ายผลการเรียนเดิมจาก CSAI2104</strong></div>
         <button type="button" class="csai2401-legacy-dismiss" aria-label="ซ่อนแถบนี้">ซ่อน</button>
       </div>
@@ -214,11 +218,11 @@
       <div id="csai2401-legacy-message" class="csai2401-legacy-message" role="status" hidden></div>
       <div data-legacy-list></div>
       <nav class="csai2401-legacy-nav" aria-label="CSAI2401 navigation">
-        <a href="./">หน้าควบคุมภารกิจ (Mission Control)</a>
-        <a href="learning-lab.html?week=1">W1 ห้องฝึก (Learning Lab)</a>
-        <a href="learning-lab.html?week=2">W2 ห้องฝึก (Learning Lab)</a>
-        <a href="learning-lab.html?week=3">W3 ห้องฝึก (Learning Lab)</a>
-        <a href="learning-lab.html?week=5">W5 ห้องฝึก (Learning Lab)</a>
+        <a href="./">Mission Control</a>
+        <a href="learning-lab.html?week=1">W1 Learning Lab</a>
+        <a href="learning-lab.html?week=2">W2 Learning Lab</a>
+        <a href="learning-lab.html?week=3">W3 Learning Lab</a>
+        <a href="learning-lab.html?week=5">W5 Learning Lab</a>
       </nav>`;
     root.querySelector('.csai2401-legacy-dismiss').addEventListener('click', () => {
       root.hidden = true;
