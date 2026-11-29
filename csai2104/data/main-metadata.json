@@ -1,0 +1,466 @@
+{
+  "1": {
+    "courseOutcome": "วิเคราะห์ระบบ AI-enabled ในภาพรวมและกำหนดปัญหาให้ตรวจสอบได้",
+    "learningOutcomes": [
+      "ระบุผู้ใช้ เป้าหมาย ขอบเขต และองค์ประกอบ AI",
+      "วาง quality attributes และ failure points ใน System Audit Canvas",
+      "แยกข้อสังเกต สมมติฐาน และหลักฐานเริ่มต้น"
+    ],
+    "evidenceChain": {
+      "from": "Need",
+      "to": "System boundary",
+      "stage": "system framing"
+    },
+    "readings": [
+      {
+        "bookId": "unit1",
+        "topic": "introduction",
+        "why": "อ่านคำศัพท์และภาพรวมก่อนเริ่มภารกิจ"
+      },
+      {
+        "bookId": "vliet-principles",
+        "topic": "principles",
+        "why": "เชื่อมหลักคิดวิศวกรรมกับการมองระบบทั้งระบบ"
+      }
+    ],
+    "gate": null
+  },
+  "2": {
+    "courseOutcome": "อธิบายวงจรชีวิตซอฟต์แวร์และใช้หลักฐานคุณภาพประกอบการตัดสินใจ",
+    "learningOutcomes": [
+      "เทียบกิจกรรมใน lifecycle กับผลลัพธ์ที่ตรวจสอบได้",
+      "วิเคราะห์ case จาก requirement ถึง quality evidence",
+      "สรุปความเข้าใจเป็น Chapter Exit Ticket"
+    ],
+    "evidenceChain": {
+      "from": "System boundary",
+      "to": "Quality evidence",
+      "stage": "lifecycle and quality"
+    },
+    "readings": [
+      {
+        "bookId": "pressman-7e",
+        "topic": "process lifecycle",
+        "why": "เทียบวงจรชีวิตและกิจกรรมวิศวกรรม"
+      },
+      {
+        "bookId": "sommerville-10e",
+        "topic": "process and dependability",
+        "why": "อ่านมุมมอง process และคุณภาพ"
+      }
+    ],
+    "gate": null
+  },
+  "3": {
+    "courseOutcome": "เลือกกระบวนการพัฒนาให้เหมาะกับความไม่แน่นอนและระดับความเสี่ยง",
+    "learningOutcomes": [
+      "เปรียบเทียบ plan-driven, incremental, iterative และ agile แล้วปรับให้เหมาะกับบริบท",
+      "ผูก uncertainty กับ experiment และ quality gate",
+      "เลือก process พร้อมเหตุผลและหลักฐาน"
+    ],
+    "evidenceChain": {
+      "from": "Quality evidence",
+      "to": "Process decision",
+      "stage": "process selection"
+    },
+    "readings": [
+      {
+        "bookId": "pressman-7e",
+        "topic": "process models",
+        "why": "ใช้กรอบเปรียบเทียบ process"
+      },
+      {
+        "bookId": "essentials-modern",
+        "topic": "modern methods",
+        "why": "เชื่อมวิธีสมัยใหม่กับ evidence"
+      }
+    ],
+    "gate": null
+  },
+  "4": {
+    "courseOutcome": "ออกแบบวงจรทดลองและวงจรส่งมอบให้แยกกันแต่ส่งต่อหลักฐานได้",
+    "learningOutcomes": [
+      "กำหนด feedback loop และ exit criteria ของ experiment",
+      "วาง delivery increment ที่ตรวจย้อนกลับได้",
+      "ระบุผู้รับผิดชอบและจังหวะ quality gate"
+    ],
+    "evidenceChain": {
+      "from": "Process decision",
+      "to": "Delivery evidence",
+      "stage": "feedback and delivery loops"
+    },
+    "readings": [
+      {
+        "bookId": "dcap405",
+        "topic": "software process",
+        "why": "ทบทวนศัพท์และโครงสร้างกระบวนการ"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "review and reliability",
+        "why": "ดูแนวปฏิบัติ feedback/review ระดับทีม"
+      }
+    ],
+    "gate": null
+  },
+  "5": {
+    "courseOutcome": "แปลงเสียงผู้มีส่วนได้ส่วนเสียเป็นข้อกำหนดที่ยอมรับ ตรวจสอบ และติดตามย้อนกลับได้",
+    "learningOutcomes": [
+      "จำแนก FR, NFR และข้อกำหนดเฉพาะ AI จาก stakeholder needs",
+      "เขียน user need และ requirement ที่ไม่กำกวม",
+      "สร้าง acceptance criteria และระบุความเป็นส่วนตัว ความเสี่ยง และ fallback"
+    ],
+    "evidenceChain": {
+      "from": "Stakeholder need",
+      "to": "Validated requirement",
+      "stage": "requirements engineering"
+    },
+    "readings": [
+      {
+        "bookId": "pressman-7e",
+        "topic": "requirements and elicitation",
+        "why": "ใช้กรอบการเก็บและตรวจสอบ requirement"
+      },
+      {
+        "bookId": "mall-4e",
+        "topic": "specification and verification",
+        "why": "เชื่อม specification กับการยืนยัน"
+      },
+      {
+        "bookId": "sommerville-10e",
+        "topic": "requirements engineering",
+        "why": "อ่านตัวอย่าง requirements และ validation"
+      }
+    ],
+    "gate": {
+      "id": "w5-quality",
+      "label": "Requirements Set Gate · ข้อกำหนดพร้อมสำหรับการยืนยัน",
+      "requires": "W1–W4 completed",
+      "artifact": "Requirements Set",
+      "minScore": 5,
+      "minStepScore": 1,
+      "requiredEvidenceTags": [
+        "need",
+        "requirement",
+        "acceptance"
+      ],
+      "feedback": "ผ่านเมื่อเชื่อม Need → Requirement → Acceptance พร้อมบทบาท AI, fallback, oversight และความเสี่ยงคงเหลือ"
+    }
+  },
+  "6": {
+    "courseOutcome": "ยืนยันความต้องการและรักษา traceability ตั้งแต่ need ถึง test และ change",
+    "learningOutcomes": [
+      "สร้าง formal-light specification ที่มี owner, acceptance และ assumption",
+      "ติดตาม requirement ไปยัง design/test evidence",
+      "บันทึก unresolved ambiguity และวิธีปิดความเสี่ยง"
+    ],
+    "evidenceChain": {
+      "from": "Validated requirement",
+      "to": "Traceable specification",
+      "stage": "requirements assurance"
+    },
+    "readings": [
+      {
+        "bookId": "mall-4e",
+        "topic": "requirements traceability",
+        "why": "ใช้เป็นแนวทางทำ requirements pack"
+      },
+      {
+        "bookId": "vliet-principles",
+        "topic": "quality and evolution",
+        "why": "เชื่อม traceability กับการเปลี่ยนแปลง"
+      }
+    ],
+    "gate": null
+  },
+  "7": {
+    "courseOutcome": "ออกแบบสถาปัตยกรรมและกำหนดขอบเขต AI ให้เหมาะกับ context และ component responsibility",
+    "learningOutcomes": [
+      "แยก context, component และ data boundary",
+      "กำหนด AI responsibility กับ human responsibility",
+      "เลือก architecture trade-off พร้อม evidence"
+    ],
+    "evidenceChain": {
+      "from": "Traceable specification",
+      "to": "Architecture decision",
+      "stage": "architecture and AI boundary"
+    },
+    "readings": [
+      {
+        "bookId": "essentials-modern",
+        "topic": "architecture and evidence",
+        "why": "เชื่อม architecture กับ decision evidence"
+      },
+      {
+        "bookId": "new-software-engineering",
+        "topic": "modern architecture",
+        "why": "อ่านมุมมองสถาปัตยกรรมสมัยใหม่"
+      }
+    ],
+    "gate": null
+  },
+  "8": {
+    "courseOutcome": "กำหนด contract, interface, state และ failure path ที่ทำให้สถาปัตยกรรมตรวจสอบได้",
+    "learningOutcomes": [
+      "ออกแบบ prototype หรือ technical spike เพื่อพิสูจน์ความเสี่ยงหลัก",
+      "เขียน interface contract, invariant และ state transition",
+      "บันทึก Architecture Decision Record และ Architecture Evidence Pack ที่ทำซ้ำได้"
+    ],
+    "evidenceChain": {
+      "from": "Architecture decision",
+      "to": "Executable contract",
+      "stage": "architecture evidence"
+    },
+    "readings": [
+      {
+        "bookId": "sommerville-10e",
+        "topic": "architecture and dependability",
+        "why": "ใช้เทียบสถาปัตยกรรมและ dependability"
+      },
+      {
+        "bookId": "mall-4e",
+        "topic": "design and verification",
+        "why": "เชื่อม design กับ verification"
+      }
+    ],
+    "gate": null
+  },
+  "9": {
+    "courseOutcome": "ออกแบบการทวนสอบ การตรวจสอบความตรง และ testing matrix ให้ครอบคลุมความเสี่ยง",
+    "learningOutcomes": [
+      "แยก verification กับ validation",
+      "สร้าง test oracle, coverage และ acceptance mapping",
+      "ออกแบบ matrix ที่ trace จาก requirement ถึง result"
+    ],
+    "evidenceChain": {
+      "from": "Executable contract",
+      "to": "Test evidence",
+      "stage": "verification and validation"
+    },
+    "readings": [
+      {
+        "bookId": "pressman-7e",
+        "topic": "software testing",
+        "why": "ใช้สร้าง testing matrix"
+      },
+      {
+        "bookId": "sommerville-9e",
+        "topic": "validation and testing",
+        "why": "อ่านแนวทาง validation และ test design"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "testing and review",
+        "why": "เชื่อม test practice กับทีมวิศวกรรม"
+      }
+    ],
+    "gate": null
+  },
+  "10": {
+    "courseOutcome": "ใช้หลักฐานการทดสอบเพื่อแก้ defect ของ AI และป้องกัน regression",
+    "learningOutcomes": [
+      "ทดสอบ AI เป็นชั้น model, data, adapter และ end-to-end",
+      "ทำ defect reproduction และ failure injection ที่ทำซ้ำได้",
+      "แยก root cause จาก symptom เพิ่ม regression guard และบันทึก limitation"
+    ],
+    "evidenceChain": {
+      "from": "Test evidence",
+      "to": "Verified fix",
+      "stage": "evidence-based debugging"
+    },
+    "readings": [
+      {
+        "bookId": "swe-at-google",
+        "topic": "testing and reliability",
+        "why": "ใช้แนวคิด regression และ reliability"
+      },
+      {
+        "bookId": "essentials-modern",
+        "topic": "evidence and release",
+        "why": "เชื่อม debug evidence กับ release decision"
+      }
+    ],
+    "gate": {
+      "id": "w10-debug",
+      "label": "Evidence-based Debugging Gate",
+      "requires": "W6–W9 completed",
+      "artifact": "Evidence-based Debugging Pack",
+      "minScore": 5,
+      "minStepScore": 1,
+      "requiredEvidenceTags": [
+        "reproduction",
+        "injected-failure",
+        "root-cause",
+        "regression"
+      ],
+      "feedback": "ผ่านเมื่อ defect ทำซ้ำได้ มี root cause มี failure injection และมี regression guard"
+    }
+  },
+  "11": {
+    "courseOutcome": "ควบคุมวิวัฒนาการของระบบและประเมินผลกระทบของการเปลี่ยนแปลง",
+    "learningOutcomes": [
+      "ทำ impact map ครอบคลุม code, data, model, configuration/version และผู้ใช้",
+      "ประเมิน technical debt, change owner และ re-assurance trigger",
+      "เลือก evidence ที่ต้องเพิ่มก่อนการเปลี่ยนแปลงและติดตามผลกระทบ"
+    ],
+    "evidenceChain": {
+      "from": "Verified fix",
+      "to": "Controlled change",
+      "stage": "evolution and impact"
+    },
+    "readings": [
+      {
+        "bookId": "vliet-principles",
+        "topic": "evolution",
+        "why": "ใช้กรอบคิด software evolution"
+      },
+      {
+        "bookId": "sommerville-10e",
+        "topic": "dependability and evolution",
+        "why": "ประเมินผลกระทบต่อ dependability"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "engineering productivity",
+        "why": "เชื่อม change review กับทีม"
+      }
+    ],
+    "gate": null
+  },
+  "12": {
+    "courseOutcome": "วางแผนย้ายระบบ นำออกใช้งาน กู้คืน และจัดการ change-to-release อย่างตรวจสอบได้",
+    "learningOutcomes": [
+      "กำหนด migration steps และ rollback trigger",
+      "สร้าง release checklist, runbook และ owner",
+      "ตรวจสอบ operational evidence หลังปล่อยระบบ"
+    ],
+    "evidenceChain": {
+      "from": "Controlled change",
+      "to": "Operational release",
+      "stage": "migration and release"
+    },
+    "readings": [
+      {
+        "bookId": "pressman-7e",
+        "topic": "maintenance and release",
+        "why": "ทบทวน maintenance/release lifecycle"
+      },
+      {
+        "bookId": "sommerville-9e",
+        "topic": "maintenance",
+        "why": "เชื่อม change กับการบำรุงรักษา"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "reliability and operations",
+        "why": "ดูแนวทาง reliability ใน production"
+      }
+    ],
+    "gate": null
+  },
+  "13": {
+    "courseOutcome": "วางแผนโครงการ AI โดยเชื่อมต้นทุน ความเสี่ยง ทรัพยากร และคุณค่าที่ส่งมอบ",
+    "learningOutcomes": [
+      "สร้าง WBS, dependencies และ milestone สำหรับโครงการ AI",
+      "ใช้ three-point estimate, TCO และ risk register ที่มี mitigation owner",
+      "กำหนด GQM/metric และ trigger สำหรับ monitor กับ re-plan"
+    ],
+    "evidenceChain": {
+      "from": "Operational release",
+      "to": "Project decision",
+      "stage": "planning cost and risk"
+    },
+    "readings": [
+      {
+        "bookId": "dcap405",
+        "topic": "project planning",
+        "why": "ใช้ทบทวนการวางแผนโครงการ"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "engineering productivity",
+        "why": "เชื่อม productivity กับการวางแผนทีม"
+      }
+    ],
+    "gate": null
+  },
+  "14": {
+    "courseOutcome": "ประเมิน Responsible AI และสร้างหลักประกันความพร้อมก่อนนำไปใช้จริง",
+    "learningOutcomes": [
+      "ทำ threat model ครอบคลุม privacy, security, fairness และ misuse",
+      "กำหนด human oversight ที่มี information, authority, time และ competence",
+      "สร้าง runtime assurance, monitoring threshold และ incident path พร้อม limitation"
+    ],
+    "evidenceChain": {
+      "from": "Project decision",
+      "to": "Responsible assurance",
+      "stage": "responsible AI assurance"
+    },
+    "readings": [
+      {
+        "bookId": "se2-8-2018",
+        "topic": "responsibility and quality",
+        "why": "อ่านเสริมเรื่องคุณภาพและความรับผิดชอบ"
+      },
+      {
+        "bookId": "sommerville-10e",
+        "topic": "dependability",
+        "why": "เชื่อม assurance กับ dependability"
+      },
+      {
+        "bookId": "new-software-engineering",
+        "topic": "quality and evolution",
+        "why": "ประเมิน quality ในระบบสมัยใหม่"
+      }
+    ],
+    "gate": null
+  },
+  "15": {
+    "courseOutcome": "สังเคราะห์หลักฐานทั้งหลักสูตรเพื่อตัดสินใจปล่อยระบบ AI อย่างรับผิดชอบ",
+    "learningOutcomes": [
+      "รวบรวม evidence chain ตั้งแต่ need ถึง operation และ pilot feedback",
+      "ตัดสินใจ Release, Conditions, Pilot หรือ No-Go พร้อม residual risk",
+      "จัดทำ Final AI Software Engineering Dossier ที่ audit ได้"
+    ],
+    "evidenceChain": {
+      "from": "Responsible assurance",
+      "to": "Release decision",
+      "stage": "final synthesis"
+    },
+    "readings": [
+      {
+        "bookId": "essentials-modern",
+        "topic": "release and evidence",
+        "why": "สังเคราะห์ evidence สำหรับ release"
+      },
+      {
+        "bookId": "swe-at-google",
+        "topic": "reliability and culture",
+        "why": "เชื่อม release readiness กับทีมและระบบ"
+      },
+      {
+        "bookId": "new-software-engineering",
+        "topic": "modern engineering",
+        "why": "ทบทวนภาพรวมวิศวกรรมสมัยใหม่"
+      }
+    ],
+    "gate": {
+      "id": "w15-release",
+      "label": "Release Readiness Gate",
+      "requires": "W10–W14 completed",
+      "artifact": "Final AI Software Engineering Dossier",
+      "minScore": 5,
+      "minStepScore": 1,
+      "requiredEvidenceTags": [
+        "traceability",
+        "release-decision",
+        "rollback",
+        "monitoring",
+        "privacy-security",
+        "human-oversight",
+        "residual-risk"
+      ],
+      "feedback": "ผ่านเมื่อ dossier แสดง traceability, rollback, monitoring, privacy/security และ human oversight ครบ"
+    }
+  }
+}
