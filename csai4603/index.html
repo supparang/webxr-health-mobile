@@ -649,17 +649,6 @@
       font-size: 12.5px;
       color: var(--muted);
     }
-    .teacher-link-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-family: var(--font-body);
-      font-size: 12.5px;
-      cursor: pointer;
-      text-decoration: underline;
-      padding: 4px 6px;
-    }
-    .teacher-link-btn:hover { color: var(--brand); }
     .flag-badge {
       display: inline-block;
       padding: 2px 8px;
@@ -681,7 +670,7 @@
 
     @media print {
       body { background: #FFFFFF; }
-      .nav-tabs, .player-bar button, .toolbar-actions, .status-banner, .modal-overlay, .app-footer, #view-map, #view-stage, #view-cloud, #roster-search {
+      .nav-tabs, .player-bar button, .toolbar-actions, .status-banner, .modal-overlay, .app-footer, #view-map, #view-stage, #roster-search {
         display: none !important;
       }
       #view-rubric { display: block !important; }
@@ -701,7 +690,7 @@
       <div>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:6px;">
           <span class="course-badge" style="margin-bottom:0;">CSAI 4603 • 15 Weeks + 4 Module Bosses • Auto-Rubric Grader</span>
-          <span id="ui-cloud-pill" class="cloud-pill">💾 โหมดบันทึกในเครื่อง</span>
+          <span id="ui-cloud-pill" class="cloud-pill connected">☁️ เชื่อมต่อระบบส่งงานอัตโนมัติ</span>
         </div>
         <h1 class="app-title">CSAI 4603: Security &amp; Ethics Quest (10 ข้อ + Lab + Reflection + ตรวจให้คะแนนตาม Rubric)</h1>
         <p class="app-subtitle">แต่ละด่านมีข้อสอบ 10 ข้อ (ตัวเลือกความยาวสมดุล &amp; สุ่มลำดับ) + ภารกิจปฏิบัติการ (Practical Lab) + สะท้อนคิด (Reflection) พร้อมระบบตรวจตามเกณฑ์ Rubric ทันที</p>
@@ -709,7 +698,6 @@
       <div class="nav-tabs">
         <button class="btn btn-secondary btn-tab active" id="tab-map" onclick="switchView('map')">🗺️ แผนที่ 19 ด่าน</button>
         <button class="btn btn-secondary btn-tab" id="tab-rubric" onclick="switchView('rubric')">📋 ตารางเกณฑ์ Rubric &amp; ประวัติส่งงาน</button>
-        <button class="btn btn-secondary btn-tab" id="tab-cloud" style="display: none;" onclick="switchView('cloud')">👨‍🏫 สำหรับผู้สอน (รายชื่อ 29 คน &amp; Code.gs)</button>
       </div>
     </div>
 
@@ -871,9 +859,6 @@
         </div>
         <div class="toolbar-actions">
           <button class="btn btn-primary btn-sm" onclick="exportSubmissionsCSV()">📥 ส่งออก CSV</button>
-          <button class="btn btn-secondary btn-sm" onclick="exportSaveJSON()">📦 สำรองไฟล์เซฟ (JSON)</button>
-          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-json-input').click()">📤 นำเข้าเซฟ (JSON)</button>
-          <input type="file" id="import-json-input" accept=".json,application/json" style="display: none;" onchange="importSaveJSON(event)">
           <button class="btn btn-secondary btn-sm" onclick="printReport()">🖨️ พิมพ์รายงาน</button>
         </div>
       </div>
@@ -927,7 +912,7 @@
         </table>
       </div>
       <p style="font-size: 13px; color: var(--muted); margin-top: 10px; margin-bottom: 0;">
-        🛡️ <strong>การตรวจคุณภาพคำตอบ (Anti-Keyword-Stuffing &amp; Instructor Verification):</strong> ระบบตรวจสอบความยาวเนื้อหาอธิบายบริบทนอกเหนือจากคำสำคัญโดยอัตโนมัติ (หากใส่เฉพาะคำสำคัญโดยไม่มีคำอธิบายบริบทเพียงพอ ระบบจะจำกัดระดับคะแนนสูงสุดไว้ที่ระดับ 2 และติดธง <code>REVIEW</code> เพื่อให้อาจารย์ตรวจสอบเพิ่มเติมในชีต <code>Submissions</code>)
+        🛡️ <strong>การตรวจคุณภาพคำตอบ (Anti-Keyword-Stuffing &amp; Instructor Verification):</strong> ระบบตรวจสอบความยาวเนื้อหาอธิบายบริบทนอกเหนือจากคำสำคัญโดยอัตโนมัติ (หากใส่เฉพาะคำสำคัญโดยไม่มีคำอธิบายบริบทเพียงพอ ระบบจะจำกัดระดับคะแนนสูงสุดไว้ที่ระดับ 2 และติดธง <code>REVIEW</code> เพื่อให้อาจารย์ตรวจสอบเพิ่มเติมในระบบ)
       </p>
     </div>
 
@@ -949,84 +934,8 @@
     </div>
   </section>
 
-  <!-- VIEW 4: TEACHER LAUNCHPAD, 29-STUDENT ROSTER & GOOGLE APPS SCRIPT -->
-  <section id="view-cloud" style="display: none;">
-    <div class="module-block">
-      <div class="toolbar-row">
-        <div>
-          <h2 class="module-title" style="margin-bottom: 4px;">👨‍🏫 ศูนย์ควบคุมผู้สอน: ตั้งค่า Google Sheets &amp; สร้างลิงก์ห้องเรียน</h2>
-          <p style="font-size: 13.5px; color: var(--muted); margin: 0;">
-            แท็บนี้ถูกซ่อนจากผู้เรียนโดยอัตโนมัติ (เปิดได้ด้วย URL <code>?teacher=1</code> หรือรหัสผู้สอน) เพื่อป้องกันการแก้ไข Web App URL โดยไม่ตั้งใจ
-          </p>
-        </div>
-        <button class="btn btn-secondary btn-sm" onclick="lockTeacherMode()">🔒 ล็อกกลับเป็นมุมมองนักศึกษา</button>
-      </div>
-
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 8px;">
-        <label for="gas-url"><strong>Web App URL:</strong></label>
-        <input type="url" id="gas-url" class="input-field" style="flex: 1; min-width: 260px;" placeholder="วาง URL ที่ได้จากการ Deploy Google Apps Script Web App (https://script.google.com/macros/s/.../exec)">
-        <button class="btn btn-primary btn-sm" onclick="saveGasUrlConfig()">💾 บันทึก URL</button>
-        <button class="btn btn-secondary btn-sm" onclick="testGasConnection()">🔌 ทดสอบการเชื่อมต่อ</button>
-        <button class="btn btn-success btn-sm" onclick="copyClassLaunchLink()">🔗 คัดลอกลิงก์ห้องเรียน (?gas=...)</button>
-      </div>
-      <div id="gas-sync-status" class="sync-status"></div>
-    </div>
-
-    <div class="module-block">
-      <div class="toolbar-row">
-        <div>
-          <h2 class="module-title" style="margin-bottom: 4px;">📋 รายชื่อนักศึกษา CSAI 4603 (29 คน) &amp; ตารางลิงก์เข้าเรียน</h2>
-          <p style="font-size: 13.5px; color: var(--muted); margin: 0;">
-            คัดลอกลิงก์เข้าเรียนเฉพาะบุคคล (ผูก <code>?sid=...&amp;gas=...</code> อัตโนมัติ) หรือดึงคะแนนความคืบหน้าของนักศึกษาทั้ง 29 คนจาก Google Sheets
-          </p>
-        </div>
-        <div class="toolbar-actions">
-          <button class="btn btn-primary btn-sm" onclick="loadRosterProgressFromCloud()">🔄 ดึงคะแนนทั้งห้องจาก Sheets</button>
-          <button class="btn btn-secondary btn-sm" onclick="exportRosterCSV()">📥 ส่งออกคะแนนทั้งห้อง (CSV)</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table" id="teacher-roster-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>รหัสนักศึกษา</th>
-              <th>ชื่อ - สกุล</th>
-              <th>สถานะ / ความคืบหน้า</th>
-              <th>คะแนนสะสม</th>
-              <th>ลิงก์เข้าเรียนเฉพาะบุคคล</th>
-            </tr>
-          </thead>
-          <tbody id="teacher-roster-tbody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="module-block">
-      <h2 class="module-title">☁️ โค้ด Google Apps Script (`Code.gs`) ฉบับ Production</h2>
-      <p style="font-size: 14px; color: var(--muted);">
-        รองรับ <code>LockService</code> ป้องกันการเขียนทับเมื่อนักศึกษาทั้งห้องกดส่งงานพร้อมกัน, ตรวจสอบรายชื่อนักศึกษาทั้ง 29 คนฝั่งเซิร์ฟเวอร์, ตรวจ Anti-Keyword-Stuffing + <code>ReviewFlag</code>, และรองรับ <code>doGet</code> (<code>ping</code>, <code>loadPlayer</code>, <code>loadRoster</code>) + <code>doPost</code>
-      </p>
-
-      <h3 style="font-size: 15px; margin-top: 14px; margin-bottom: 6px; color: var(--brand);">📌 ขั้นตอนการติดตั้ง Google Sheets Backend (4 ขั้นตอน)</h3>
-      <ol class="guide-list">
-        <li>สร้าง Google Sheet ใหม่ แล้วไปที่เมนู <strong>ส่วนขยาย (Extensions) → Apps Script</strong></li>
-        <li>กดปุ่ม <strong>"📋 คัดลอก Code.gs"</strong> ด้านล่าง นำไปวางทับโค้ดเดิมทั้งหมด แล้วกดบันทึก</li>
-        <li>กด <strong>Deploy → New deployment → Web app</strong> ตั้งค่า Execute as: <strong>Me</strong> และ Who has access: <strong>Anyone</strong></li>
-        <li>นำ Web App URL ที่ได้มาวางในช่องด้านบน กด <strong>บันทึก URL</strong> → <strong>ทดสอบการเชื่อมต่อ</strong> แล้วกด <strong>คัดลอกลิงก์ห้องเรียน</strong> ส่งให้นักศึกษา (หรือนำ URL ไปใส่ในตัวแปร <code>DEFAULT_GAS_WEBAPP_URL</code> ในไฟล์ <code>index.html</code>)</li>
-      </ol>
-
-      <div class="toolbar-row" style="margin-top: 16px; margin-bottom: 8px;">
-        <h3 style="font-size: 16px; margin: 0;">โค้ด `Code.gs` (ซิงค์คำสำคัญ 19 ด่าน + รายชื่อ 29 คน + <code>LockService</code>)</h3>
-        <button class="btn btn-success btn-sm" onclick="copyCodeGs()">📋 คัดลอก Code.gs</button>
-      </div>
-      <pre class="code-block" id="code-gs-block"></pre>
-    </div>
-  </section>
-
   <footer class="app-footer">
-    <span>CSAI 4603: Security &amp; Ethics Quest • รายชื่อนักศึกษา 29 คน • ระบบบันทึกแยกตามรหัสนักศึกษา</span>
-    <button class="teacher-link-btn" id="btn-teacher-unlock" onclick="openTeacherPinModal()">🔐 สำหรับผู้สอน</button>
+    <span>CSAI 4603: Security &amp; Ethics Quest • รายชื่อนักศึกษา 29 คน • ระบบส่งงานและตรวจตามเกณฑ์ Rubric อัตโนมัติ</span>
   </footer>
 </div>
 
@@ -1044,11 +953,9 @@
 <script>
 // ============================================================================
 // ตั้งค่าห้องเรียน CSAI 4603 (Production Classroom Config & 29-Student Roster)
-// 1) หาก Deploy Google Apps Script แล้ว สามารถวาง Web App URL ลงใน DEFAULT_GAS_WEBAPP_URL
-//    หรือส่งลิงก์พร้อม ?gas=<URL> จากแท็บผู้สอน (?teacher=1 หรือรหัสผู้สอน 4603)
+// ผูก Google Apps Script Web App URL ถาวร (ตั้งค่าครั้งเดียวใช้ได้กับผู้เรียนทุกคน)
 // ============================================================================
-const DEFAULT_GAS_WEBAPP_URL = "";
-const TEACHER_PIN = "4603";
+const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw3s7lwc4zC8Xq9RHYLOZ8An7AsLLVAEOW68rW-86busA5NFaioJ_PFRv-EduOFIaA/exec";
 
 const COURSE_ROSTER = [
   { id: "6711500053", name: "นางสาวศศิกานต์ แสนบุญศรี" },
@@ -1716,333 +1623,9 @@ function evaluateStageRubric(stage, labText, refText) {
 }
 
 // ============================================================================
-// สร้างโค้ด Google Apps Script (Code.gs) ฉบับ Production ให้ตรงกับ Frontend 100%
-// รวม 29-Student Roster, LockService, Anti-Keyword-Stuffing, doGet(ping/loadPlayer/loadRoster) & doPost
-// ============================================================================
-function generateCodeGsSource() {
-  const kwLines = ALL_STAGES.map(st => {
-    const lowerKws = st.rubricKeywords.map(k => k.toLowerCase());
-    return `  ${JSON.stringify(st.code)}: ${JSON.stringify(lowerKws)}`;
-  }).join(",\n");
-
-  const rosterLines = COURSE_ROSTER.map(s => `  ${JSON.stringify(s.id)}: ${JSON.stringify(s.name)}`).join(",\n");
-  const depthListJson = JSON.stringify(REFLECTION_DEPTH_KEYWORDS);
-
-  return `// ไฟล์ Code.gs สำหรับ Google Apps Script (CSAI 4603 Production Auto-Rubric Grader)
-// รองรับ LockService, รายชื่อนักศึกษา 29 คน, Anti-Keyword-Stuffing, doGet(ping/loadPlayer/loadRoster) และ doPost
-const COURSE_ROSTER = {
-${rosterLines}
-};
-
-const STAGE_KEYWORDS = {
-${kwLines}
-};
-
-const REFLECTION_DEPTH_KEYWORDS = ${depthListJson};
-
-const STAGE_ORDER_MAP = {
-${ALL_STAGES.map(st => `  ${JSON.stringify(st.code)}: ${st.order}`).join(",\n")}
-};
-
-function hasMeaningfulText(str) {
-  const compact = String(str || "").replace(/\\s+/g, "");
-  if (!compact.length) return false;
-  const seen = {};
-  let uniqueCount = 0;
-  for (let i = 0; i < compact.length; i++) {
-    const ch = compact.charAt(i);
-    if (!seen[ch]) {
-      seen[ch] = true;
-      uniqueCount++;
-    }
-  }
-  return uniqueCount >= Math.min(8, compact.length);
-}
-
-function computeNonKeywordProseLength(text, keywords) {
-  let stripped = String(text || "").toLowerCase();
-  const sortedKws = (keywords || []).slice().sort(function(a, b) { return b.length - a.length; });
-  sortedKws.forEach(function(kw) {
-    const k = String(kw || "").toLowerCase();
-    if (!k) return;
-    stripped = stripped.split(k).join(" ");
-  });
-  return stripped.replace(/[\\s.,!?;:()\\[\\]{}"'\\-–—\\/\\\\|@#$%^&*+=<>~_]+/g, "").length;
-}
-
-function evaluateSubmissionWithRubric(stageCode, isBoss, labText, refText) {
-  const kws = STAGE_KEYWORDS[stageCode] || [];
-  const cleanLab = String(labText || "").trim();
-  const cleanRef = String(refText || "").trim();
-  const labLower = cleanLab.toLowerCase();
-  const refLower = cleanRef.toLowerCase();
-
-  const labMeaningful = hasMeaningfulText(cleanLab);
-  const refMeaningful = hasMeaningfulText(cleanRef);
-
-  const labMatched = kws.filter(function(k) { return labLower.indexOf(k) !== -1; });
-  const refStageMatched = kws.filter(function(k) { return refLower.indexOf(k) !== -1; });
-  const refDepthMatched = REFLECTION_DEPTH_KEYWORDS.filter(function(k) { return refLower.indexOf(k) !== -1; });
-
-  const labProseLen = computeNonKeywordProseLength(cleanLab, labMatched);
-  const refProseLen = computeNonKeywordProseLength(cleanRef, refStageMatched.concat(refDepthMatched));
-
-  const allMatchedMap = {};
-  labMatched.concat(refStageMatched).forEach(function(k) { allMatchedMap[k] = true; });
-  const allMatched = Object.keys(allMatchedMap);
-
-  let labLevel = 0;
-  let labStuffing = false;
-  if (cleanLab.length > 0) {
-    labLevel = 1;
-    if (labMeaningful && cleanLab.length >= 90 && labMatched.length >= 3) labLevel = 4;
-    else if (labMeaningful && cleanLab.length >= 60 && labMatched.length >= 2) labLevel = 3;
-    else if (labMeaningful && cleanLab.length >= 30 && labMatched.length >= 1) labLevel = 2;
-    if (labLevel >= 3 && labProseLen < 35) {
-      labLevel = 2;
-      labStuffing = true;
-    }
-  }
-
-  let refLevel = 0;
-  let refStuffing = false;
-  if (cleanRef.length > 0) {
-    refLevel = 1;
-    if (refMeaningful && cleanRef.length >= 80 && (refStageMatched.length >= 2 || (refStageMatched.length >= 1 && refDepthMatched.length >= 2))) refLevel = 4;
-    else if (refMeaningful && cleanRef.length >= 50 && (refStageMatched.length >= 1 || refDepthMatched.length >= 1)) refLevel = 3;
-    else if (refMeaningful && cleanRef.length >= 25) refLevel = 2;
-    if (refLevel >= 3 && refProseLen < 30) {
-      refLevel = 2;
-      refStuffing = true;
-    }
-  }
-
-  const labMax = isBoss ? 150 : 60;
-  const refMax = isBoss ? 100 : 40;
-  return {
-    labLevel: labLevel,
-    refLevel: refLevel,
-    labScore: labLevel === 0 ? 0 : Math.round(labMax * (labLevel / 4)),
-    refScore: refLevel === 0 ? 0 : Math.round(refMax * (refLevel / 4)),
-    labMax: labMax,
-    refMax: refMax,
-    reviewFlag: (labStuffing || refStuffing) ? "REVIEW_SHORT_PROSE" : "OK",
-    matchedKeywords: allMatched.join(", ")
-  };
-}
-
-function jsonResponse(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function doGet(e) {
-  try {
-    const params = (e && e.parameter) || {};
-    const action = params.action || "ping";
-
-    if (action === "ping") {
-      return jsonResponse({
-        status: "ok",
-        message: "CSAI 4603 Production Auto-Rubric Grader Connected",
-        stages: Object.keys(STAGE_KEYWORDS).length,
-        rosterCount: Object.keys(COURSE_ROSTER).length
-      });
-    }
-
-    if (action === "loadRoster") {
-      const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const pSheet = ss.getSheetByName("Players");
-      const progressMap = {};
-      if (pSheet && pSheet.getLastRow() > 1) {
-        const pRows = pSheet.getDataRange().getValues();
-        for (let i = 1; i < pRows.length; i++) {
-          const sid = String(pRows[i][1] || "").trim();
-          if (!sid) continue;
-          progressMap[sid] = {
-            studentId: sid,
-            studentName: String(pRows[i][2] || COURSE_ROSTER[sid] || ""),
-            unlockedStage: Number(pRows[i][3] || 1),
-            submittedCount: Number(pRows[i][4] || 0),
-            totalScore: Number(pRows[i][5] || 0),
-            lastStageCode: String(pRows[i][6] || ""),
-            updatedAt: pRows[i][0] ? new Date(pRows[i][0]).toLocaleString("th-TH") : ""
-          };
-        }
-      }
-      return jsonResponse({ status: "success", rosterProgress: progressMap });
-    }
-
-    if (action === "loadPlayer") {
-      const studentId = String(params.studentId || params.playerName || "").trim();
-      if (!studentId) {
-        return jsonResponse({ status: "error", message: "Missing studentId" });
-      }
-      if (!COURSE_ROSTER[studentId]) {
-        return jsonResponse({ status: "error", message: "Student ID not in CSAI 4603 roster: " + studentId });
-      }
-
-      const ss = SpreadsheetApp.getActiveSpreadsheet();
-      const pSheet = ss.getSheetByName("Players");
-      const sSheet = ss.getSheetByName("Submissions");
-
-      let unlockedStage = 1;
-      let totalScore = 0;
-      let found = false;
-
-      if (pSheet && pSheet.getLastRow() > 1) {
-        const pRows = pSheet.getDataRange().getValues();
-        for (let i = 1; i < pRows.length; i++) {
-          if (String(pRows[i][1] || "").trim() === studentId) {
-            found = true;
-            unlockedStage = Math.max(unlockedStage, Number(pRows[i][3] || 1));
-            totalScore = Number(pRows[i][5] || 0);
-          }
-        }
-      }
-
-      const submissions = {};
-      if (sSheet && sSheet.getLastRow() > 1) {
-        const sRows = sSheet.getDataRange().getValues();
-        for (let i = 1; i < sRows.length; i++) {
-          if (String(sRows[i][1] || "").trim() === studentId) {
-            found = true;
-            const stageCode = String(sRows[i][3] || "");
-            const stageOrder = STAGE_ORDER_MAP[stageCode];
-            if (!stageOrder) continue;
-            const isBoss = stageCode.indexOf("BOSS") === 0;
-            const labLevel = Number(String(sRows[i][6] || "1").replace(/[^0-9]/g, "")) || 1;
-            const refLevel = Number(String(sRows[i][8] || "1").replace(/[^0-9]/g, "")) || 1;
-            const kwStr = String(sRows[i][11] || "");
-            submissions[stageOrder] = {
-              stageOrder: stageOrder,
-              stageCode: stageCode,
-              quizScore: Number(sRows[i][4] || 0),
-              labScore: Number(sRows[i][5] || 0),
-              labMax: isBoss ? 150 : 60,
-              labLevel: labLevel,
-              refScore: Number(sRows[i][7] || 0),
-              refMax: isBoss ? 100 : 40,
-              refLevel: refLevel,
-              totalStageScore: Number(sRows[i][9] || 0),
-              maxStageScore: isBoss ? 500 : 200,
-              reviewFlag: String(sRows[i][10] || "OK"),
-              matchedKeywords: kwStr ? kwStr.split(",").map(function(x) { return x.trim(); }).filter(Boolean) : [],
-              labText: String(sRows[i][12] || ""),
-              refText: String(sRows[i][13] || ""),
-              timestamp: sRows[i][0] ? new Date(sRows[i][0]).toLocaleString("th-TH") : ""
-            };
-          }
-        }
-      }
-
-      if (!found) {
-        return jsonResponse({ status: "not_found", studentId: studentId, studentName: COURSE_ROSTER[studentId] });
-      }
-      return jsonResponse({
-        status: "success",
-        studentId: studentId,
-        studentName: COURSE_ROSTER[studentId],
-        unlockedStage: unlockedStage,
-        totalScore: totalScore,
-        submissions: submissions
-      });
-    }
-
-    return jsonResponse({ status: "error", message: "Unknown action: " + action });
-  } catch (err) {
-    return jsonResponse({ status: "error", message: err.toString() });
-  }
-}
-
-function doPost(e) {
-  const lock = LockService.getScriptLock();
-  try {
-    lock.waitLock(15000);
-    const data = JSON.parse(e.postData.contents);
-    const studentId = String(data.studentId || "").trim();
-    if (!studentId || !COURSE_ROSTER[studentId]) {
-      return jsonResponse({ status: "error", message: "Invalid or unregistered Student ID: " + studentId });
-    }
-    const officialName = COURSE_ROSTER[studentId];
-
-    const stageCode = String(data.stageCode || "").trim();
-    if (!STAGE_ORDER_MAP[stageCode]) {
-      return jsonResponse({ status: "error", message: "Unknown stageCode: " + stageCode });
-    }
-
-    const isBoss = stageCode.indexOf("BOSS") === 0;
-    const quizMax = isBoss ? 250 : 100;
-    const quizScore = Math.max(0, Math.min(quizMax, Math.round(Number(data.quizScore || 0))));
-
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
-    const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
-
-    if (pSheet.getLastRow() === 0) {
-      pSheet.appendRow(["UpdatedAt", "StudentID", "StudentName", "UnlockedStage", "SubmittedCount", "TotalScore", "LastStageCode"]);
-    }
-    if (sSheet.getLastRow() === 0) {
-      sSheet.appendRow([
-        "Timestamp", "StudentID", "StudentName", "StageCode", "QuizScore",
-        "LabScore", "LabLevel", "RefScore", "RefLevel",
-        "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
-      ]);
-    }
-
-    const grade = evaluateSubmissionWithRubric(
-      stageCode, isBoss, data.labOutput || "", data.reflectionText || ""
-    );
-    const totalStageScore = quizScore + grade.labScore + grade.refScore;
-
-    sSheet.appendRow([
-      new Date(), studentId, officialName, stageCode, quizScore,
-      grade.labScore, "Level " + grade.labLevel,
-      grade.refScore, "Level " + grade.refLevel,
-      totalStageScore, grade.reviewFlag, grade.matchedKeywords,
-      data.labOutput || "", data.reflectionText || ""
-    ]);
-
-    // Upsert player summary row in Players sheet (protected by ScriptLock)
-    const pRows = pSheet.getDataRange().getValues();
-    let existingRowIdx = -1;
-    for (let i = 1; i < pRows.length; i++) {
-      if (String(pRows[i][1] || "").trim() === studentId) {
-        existingRowIdx = i + 1;
-        break;
-      }
-    }
-    const unlockedStage = Math.max(1, Math.min(20, Number(data.unlockedStage || 1)));
-    const submittedCount = Math.max(0, Math.min(19, Number(data.submittedCount || 0)));
-    const totalScore = Math.max(0, Math.min(5000, Number(data.totalScore || 0)));
-    const summaryRow = [new Date(), studentId, officialName, unlockedStage, submittedCount, totalScore, stageCode];
-    if (existingRowIdx > 0) {
-      pSheet.getRange(existingRowIdx, 1, 1, summaryRow.length).setValues([summaryRow]);
-    } else {
-      pSheet.appendRow(summaryRow);
-    }
-
-    return jsonResponse({
-      status: "success",
-      studentId: studentId,
-      studentName: officialName,
-      grade: grade,
-      totalStageScore: totalStageScore
-    });
-  } catch (err) {
-    return jsonResponse({ status: "error", message: err.toString() });
-  } finally {
-    try { lock.releaseLock(); } catch (e2) {}
-  }
-}`;
-}
-
-// ============================================================================
 // สถานะผู้เล่น (แยกเก็บตามรหัสนักศึกษา 29 คน + รองรับเครื่อง Lab PC) และการจัดการหน้าจอ
 // ============================================================================
 let activeStudentId = "";
-let teacherModeUnlocked = false;
-let rosterCloudProgress = {};
 
 let playerState = {
   unlockedStage: 1,
@@ -2051,7 +1634,7 @@ let playerState = {
 };
 
 let stageDrafts = {};
-let gasWebAppUrl = DEFAULT_GAS_WEBAPP_URL;
+const gasWebAppUrl = GAS_WEBAPP_URL;
 let activeStage = null;
 let currentPhase = 1;
 let quizFinished = false;
@@ -2232,6 +1815,9 @@ function selectStudentById(sid, options) {
     const st = ROSTER_BY_ID[cleanId];
     showBanner(`👤 เข้าใช้งานในชื่อ ${st.id} ${st.name}`);
   }
+  if (cleanId && !(options && options.skipCloudSync)) {
+    loadFromCloud({ silent: true });
+  }
   return true;
 }
 
@@ -2265,7 +1851,7 @@ function confirmLabPurge() {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith("csai4603_") && k !== "csai4603_gas_url") {
+      if (k && k.startsWith("csai4603_")) {
         keysToRemove.push(k);
       }
     }
@@ -2286,18 +1872,12 @@ function confirmLabPurge() {
 }
 
 function switchView(viewName) {
-  if (viewName === "cloud" && !teacherModeUnlocked) {
-    openTeacherPinModal();
-    return;
-  }
   document.getElementById("view-map").style.display = viewName === "map" ? "block" : "none";
   document.getElementById("view-rubric").style.display = viewName === "rubric" ? "block" : "none";
-  document.getElementById("view-cloud").style.display = viewName === "cloud" ? "block" : "none";
   document.getElementById("view-stage").style.display = "none";
 
   document.getElementById("tab-map").classList.toggle("active", viewName === "map");
   document.getElementById("tab-rubric").classList.toggle("active", viewName === "rubric");
-  document.getElementById("tab-cloud").classList.toggle("active", viewName === "cloud");
 
   if (animFrameId) {
     cancelAnimationFrame(animFrameId);
@@ -2305,8 +1885,6 @@ function switchView(viewName) {
   }
   if (viewName === "rubric") {
     renderSubmissionsTable();
-  } else if (viewName === "cloud") {
-    renderTeacherRosterTable();
   }
 }
 
@@ -2517,7 +2095,6 @@ function startStage(stageObj) {
 
   document.getElementById("view-map").style.display = "none";
   document.getElementById("view-rubric").style.display = "none";
-  document.getElementById("view-cloud").style.display = "none";
   document.getElementById("view-stage").style.display = "block";
 
   const prevSub = (playerState.submissions || {})[stageObj.order];
@@ -3070,7 +2647,7 @@ async function finalizeStageSubmission() {
     const payload = JSON.stringify({
       studentId: student.id,
       studentName: student.name,
-      playerName: `${student.id} ${student.name}`,
+      playerName: student.id,
       unlockedStage: playerState.unlockedStage,
       submittedCount: submittedCount,
       totalScore: playerState.totalScore,
@@ -3297,57 +2874,6 @@ function exportSubmissionsCSV() {
   showBanner(`📥 ส่งออกไฟล์รายงาน CSV ของ ${st.id} เรียบร้อยแล้ว`);
 }
 
-function exportSaveJSON() {
-  const st = requireSelectedStudent("สำรองไฟล์เซฟ JSON");
-  if (!st) return;
-  recomputeTotalScore();
-  const payload = {
-    version: "csai4603-v3",
-    exportedAt: new Date().toISOString(),
-    studentId: st.id,
-    studentName: st.name,
-    playerState: playerState
-  };
-  triggerFileDownload(JSON.stringify(payload, null, 2), `csai4603_save_${st.id}.json`, "application/json;charset=utf-8;");
-  showBanner(`📦 สำรองไฟล์เซฟ JSON ของ ${st.id} เรียบร้อยแล้ว`);
-}
-
-function importSaveJSON(evt) {
-  const file = evt.target.files && evt.target.files[0];
-  evt.target.value = "";
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(String(reader.result || ""));
-      const stateObj = parsed.playerState || parsed;
-      if (!stateObj || typeof stateObj.unlockedStage !== "number" || typeof stateObj.submissions !== "object") {
-        throw new Error("รูปแบบไฟล์เซฟไม่ถูกต้อง");
-      }
-      const importedSid = String(parsed.studentId || "").trim();
-      if (importedSid && ROSTER_BY_ID[importedSid]) {
-        selectStudentById(importedSid, { silent: true });
-      } else if (!activeStudentId) {
-        showBanner("⚠️ กรุณาเลือกรหัสนักศึกษาด้านบนก่อนนำเข้าไฟล์เซฟ");
-        return;
-      }
-      playerState = {
-        unlockedStage: Math.max(1, Math.min(20, Number(stateObj.unlockedStage))),
-        totalScore: Number(stateObj.totalScore || 0),
-        submissions: stateObj.submissions || {}
-      };
-      recomputeTotalScore();
-      saveLocalState();
-      renderMap();
-      renderSubmissionsTable();
-      showBanner(`📤 นำเข้าไฟล์เซฟ JSON ของ ${getActiveStudentLabel()} สำเร็จเรียบร้อยแล้ว!`);
-    } catch (err) {
-      showBanner("⚠️ ไม่สามารถนำเข้าไฟล์ JSON ได้: รูปแบบข้อมูลไม่ถูกต้อง");
-    }
-  };
-  reader.readAsText(file);
-}
-
 function printReport() {
   switchView("rubric");
   setTimeout(() => window.print(), 150);
@@ -3371,247 +2897,6 @@ function renderChecklistReferenceTable() {
   });
 }
 
-// ============================================================================
-// โหมดผู้สอน (Teacher PIN / ?teacher=1), ตาราง 29 นักศึกษา และ Google Apps Script
-// ============================================================================
-function openTeacherPinModal() {
-  if (teacherModeUnlocked) {
-    switchView("cloud");
-    return;
-  }
-  showModal(
-    "🔐 เข้าสู่โหมดผู้สอน (CSAI 4603)",
-    `
-      <p style="margin-top:0;">กรอกรหัสผ่านผู้สอนเพื่อเปิดแท็บตั้งค่า Google Sheets, ตารางลิงก์นักศึกษาทั้ง 29 คน และโค้ด <code>Code.gs</code> (หรือเปิดผ่านลิงก์ที่มี <code>?teacher=1</code>)</p>
-      <input type="password" id="teacher-pin-input" class="input-field" style="width:100%;" placeholder="กรอกรหัสผู้สอน (ค่าเริ่มต้น: 4603)" onkeydown="if(event.key==='Enter') submitTeacherPin()">
-      <div id="teacher-pin-error" style="color:var(--boss); font-size:12.5px; margin-top:6px; display:none;">❌ รหัสผู้สอนไม่ถูกต้อง</div>
-    `,
-    `<button class="btn btn-primary" onclick="submitTeacherPin()">ปลดล็อกโหมดผู้สอน</button>
-     <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>`
-  );
-  setTimeout(() => {
-    const inp = document.getElementById("teacher-pin-input");
-    if (inp) inp.focus();
-  }, 50);
-}
-
-function submitTeacherPin() {
-  const inp = document.getElementById("teacher-pin-input");
-  const val = inp ? inp.value.trim() : "";
-  if (val === TEACHER_PIN) {
-    closeModal();
-    unlockTeacherMode(true);
-  } else {
-    const errEl = document.getElementById("teacher-pin-error");
-    if (errEl) errEl.style.display = "block";
-  }
-}
-
-function unlockTeacherMode(openTab) {
-  teacherModeUnlocked = true;
-  document.getElementById("tab-cloud").style.display = "inline-flex";
-  document.getElementById("btn-teacher-unlock").innerText = "👨‍🏫 โหมดผู้สอนเปิดอยู่";
-  renderTeacherRosterTable();
-  if (openTab) {
-    switchView("cloud");
-    showBanner("👨‍🏫 เปิดโหมดผู้สอนเรียบร้อยแล้ว");
-  }
-}
-
-function lockTeacherMode() {
-  teacherModeUnlocked = false;
-  document.getElementById("tab-cloud").style.display = "none";
-  document.getElementById("btn-teacher-unlock").innerText = "🔐 สำหรับผู้สอน";
-  switchView("map");
-  showBanner("🔒 ล็อกกลับเป็นมุมมองนักศึกษาเรียบร้อยแล้ว");
-}
-
-async function copyTextToClipboard(text, successMsg) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showBanner(successMsg);
-  } catch (err) {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-    showBanner(successMsg);
-  }
-}
-
-function buildLaunchUrl(studentId) {
-  const base = window.location.origin && window.location.origin !== "null"
-    ? (window.location.origin + window.location.pathname)
-    : window.location.href.split("?")[0];
-  const params = new URLSearchParams();
-  if (studentId) params.set("sid", studentId);
-  const currentUrl = (document.getElementById("gas-url") && document.getElementById("gas-url").value.trim()) || gasWebAppUrl;
-  if (currentUrl && /^https?:\/\//i.test(currentUrl)) {
-    params.set("gas", currentUrl);
-  }
-  const qs = params.toString();
-  return qs ? `${base}?${qs}` : base;
-}
-
-function copyClassLaunchLink() {
-  const link = buildLaunchUrl("");
-  copyTextToClipboard(link, "🔗 คัดลอกลิงก์ห้องเรียนเรียบร้อยแล้ว (ส่งให้นักศึกษาเข้าใช้งานได้ทันที)");
-}
-
-function copyStudentLaunchLink(sid) {
-  const st = ROSTER_BY_ID[sid];
-  const link = buildLaunchUrl(sid);
-  copyTextToClipboard(link, `🔗 คัดลอกลิงก์เข้าเรียนของ ${sid} ${st ? st.name : ""} เรียบร้อยแล้ว`);
-}
-
-function renderTeacherRosterTable() {
-  const tbody = document.getElementById("teacher-roster-tbody");
-  if (!tbody) return;
-  tbody.innerHTML = "";
-  COURSE_ROSTER.forEach((st, idx) => {
-    const cloud = rosterCloudProgress[st.id];
-    let localSubsCount = 0;
-    let localTotal = 0;
-    try {
-      const localRaw = localStorage.getItem(saveStorageKey(st.id));
-      if (localRaw) {
-        const parsed = JSON.parse(localRaw);
-        localSubsCount = Object.keys(parsed.submissions || {}).length;
-        localTotal = Object.values(parsed.submissions || {}).reduce((acc, x) => acc + Number(x.totalStageScore || 0), 0);
-      }
-    } catch (e) {}
-
-    let statusCell = `<span style="color:var(--muted);">ยังไม่เริ่ม (เครื่องนี้: ${localSubsCount}/19)</span>`;
-    let scoreCell = localTotal > 0 ? `${localTotal.toLocaleString()} / 5,000 <span style="font-size:11px; color:var(--muted);">(local)</span>` : "-";
-
-    if (cloud) {
-      statusCell = `<strong style="color:var(--success);">☁️ ส่งแล้ว ${cloud.submittedCount}/19 ด่าน</strong><br><span style="font-size:11.5px; color:var(--muted);">ล่าสุด: ${escapeHtml(cloud.lastStageCode || "-")} (${escapeHtml(cloud.updatedAt || "-")})</span>`;
-      scoreCell = `<strong style="color:var(--brand);">${Number(cloud.totalScore || 0).toLocaleString()} / 5,000</strong>`;
-    }
-
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${idx + 1}</td>
-      <td><strong>${escapeHtml(st.id)}</strong></td>
-      <td>${escapeHtml(st.name)}</td>
-      <td>${statusCell}</td>
-      <td>${scoreCell}</td>
-      <td>
-        <button class="btn btn-secondary btn-sm" onclick="copyStudentLaunchLink('${escapeHtml(st.id)}')">🔗 คัดลอกลิงก์</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-}
-
-async function loadRosterProgressFromCloud() {
-  const url = document.getElementById("gas-url").value.trim() || gasWebAppUrl;
-  if (!url || !/^https?:\/\//i.test(url)) {
-    setGasStatusBox("⚠️ กรุณาตั้งค่า Web App URL ก่อนดึงคะแนนทั้งห้องจาก Google Sheets", "err");
-    return;
-  }
-  setGasStatusBox("⏳ กำลังดึงความคืบหน้าของนักศึกษาทั้ง 29 คนจาก Google Sheets...", "info");
-  try {
-    const res = await fetch(`${url}?action=loadRoster`);
-    const data = await res.json();
-    if (data && data.status === "success" && data.rosterProgress) {
-      rosterCloudProgress = data.rosterProgress;
-      renderTeacherRosterTable();
-      const activeCount = Object.keys(rosterCloudProgress).length;
-      setGasStatusBox(`✅ ดึงข้อมูลทั้งห้องสำเร็จ! พบนักศึกษาที่มีประวัติส่งงานบนคลาวด์แล้ว ${activeCount} / ${COURSE_ROSTER.length} คน`, "ok");
-    } else {
-      setGasStatusBox("⚠️ ไม่สามารถอ่านข้อมูลห้องเรียนได้ (ตรวจสอบว่า Deploy Code.gs เวอร์ชัน Production ล่าสุดแล้ว)", "err");
-    }
-  } catch (err) {
-    setGasStatusBox("❌ ไม่สามารถเชื่อมต่อ Google Sheets ได้", "err");
-  }
-}
-
-function exportRosterCSV() {
-  const header = ["No", "StudentID", "StudentName", "SubmittedStages", "UnlockedStage", "TotalScore", "MaxScore", "LastStageCode", "UpdatedAt", "LaunchURL"];
-  const rows = COURSE_ROSTER.map((st, idx) => {
-    const c = rosterCloudProgress[st.id];
-    return [
-      idx + 1,
-      st.id,
-      st.name,
-      c ? c.submittedCount : 0,
-      c ? c.unlockedStage : 1,
-      c ? c.totalScore : 0,
-      5000,
-      c ? (c.lastStageCode || "") : "",
-      c ? (c.updatedAt || "") : "",
-      buildLaunchUrl(st.id)
-    ];
-  });
-  const csvContent = "\uFEFF" + [header, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n");
-  triggerFileDownload(csvContent, "csai4603_classroom_roster_29.csv", "text/csv;charset=utf-8;");
-  showBanner("📥 ส่งออกตารางรายชื่อและคะแนนทั้ง 29 คน (CSV) เรียบร้อยแล้ว");
-}
-
-function setGasStatusBox(text, kind) {
-  const el = document.getElementById("gas-sync-status");
-  if (!el) return;
-  el.style.display = "block";
-  el.innerText = text;
-  if (kind === "ok") {
-    el.style.background = "var(--success-bg)";
-    el.style.borderColor = "var(--success)";
-    el.style.color = "var(--success)";
-  } else if (kind === "err") {
-    el.style.background = "var(--boss-bg)";
-    el.style.borderColor = "var(--boss)";
-    el.style.color = "var(--boss)";
-  } else {
-    el.style.background = "#EDF4FC";
-    el.style.borderColor = "var(--brand)";
-    el.style.color = "var(--brand)";
-  }
-}
-
-function saveGasUrlConfig() {
-  const raw = document.getElementById("gas-url").value.trim();
-  if (raw && !/^https?:\/\//i.test(raw)) {
-    setGasStatusBox("⚠️ กรุณากรอก URL ที่ขึ้นต้นด้วย https:// ให้ถูกต้อง", "err");
-    return;
-  }
-  gasWebAppUrl = raw;
-  try { localStorage.setItem("csai4603_gas_url", gasWebAppUrl); } catch (e) {}
-  updateCloudBadge();
-  showBanner(gasWebAppUrl ? "☁️ บันทึก Google Apps Script Web App URL เรียบร้อยแล้ว" : "ℹ️ ล้างการตั้งค่า Web App URL แล้ว (ใช้งานโหมดออฟไลน์ในเบราว์เซอร์)");
-  setGasStatusBox(gasWebAppUrl ? "✅ บันทึก URL แล้ว กดปุ่ม \"ทดสอบการเชื่อมต่อ\" เพื่อตรวจสอบ Web App" : "ℹ️ ปิดการซิงค์คลาวด์แล้ว ระบบจะบันทึกในเครื่องอัตโนมัติ", "info");
-}
-
-async function testGasConnection() {
-  const url = document.getElementById("gas-url").value.trim() || gasWebAppUrl;
-  if (!url || !/^https?:\/\//i.test(url)) {
-    setGasStatusBox("⚠️ กรุณาวาง Web App URL ก่อนกดทดสอบการเชื่อมต่อ", "err");
-    return;
-  }
-  setGasStatusBox("⏳ กำลังทดสอบการเชื่อมต่อกับ Google Apps Script...", "info");
-  try {
-    const res = await fetch(`${url}?action=ping`);
-    const data = await res.json();
-    if (data && data.status === "ok") {
-      gasWebAppUrl = url;
-      try { localStorage.setItem("csai4603_gas_url", gasWebAppUrl); } catch (e) {}
-      updateCloudBadge();
-      setGasStatusBox(`✅ เชื่อมต่อสำเร็จ! (${data.message} • ${data.stages || 19} ด่าน • รายชื่อ ${data.rosterCount || COURSE_ROSTER.length} คน)`, "ok");
-    } else {
-      setGasStatusBox("⚠️ ตอบกลับจากเซิร์ฟเวอร์ไม่ตรงรูปแบบ (โปรดตรวจสอบว่าคัดลอก Code.gs เวอร์ชัน Production ล่าสุดและ Deploy เป็น Web App แล้ว)", "err");
-    }
-  } catch (err) {
-    setGasStatusBox("❌ ไม่สามารถเชื่อมต่อได้ (โปรดตรวจสอบ URL และการตั้งค่า Who has access: Anyone)", "err");
-  }
-}
-
-async function copyCodeGs() {
-  const codeText = document.getElementById("code-gs-block").textContent || "";
-  copyTextToClipboard(codeText, "📋 คัดลอกโค้ด Code.gs ลงคลิปบอร์ดเรียบร้อยแล้ว!");
-}
-
 async function loadFromCloud(options) {
   const silent = Boolean(options && options.silent);
   const st = getActiveStudent();
@@ -3621,16 +2906,16 @@ async function loadFromCloud(options) {
   }
   if (!gasWebAppUrl || !gasWebAppUrl.startsWith("http")) {
     if (!silent) {
-      showBanner(`💾 โหลดข้อมูลในเครื่องของ ${st.id} ${st.name} เรียบร้อยแล้ว (ยังไม่ได้เชื่อมต่อ Google Sheets)`);
+      showBanner(`💾 โหลดข้อมูลในเครื่องของ ${st.id} ${st.name} เรียบร้อยแล้ว`);
     }
     renderMap();
     return;
   }
-  if (!silent) showBanner(`⏳ กำลังโหลดข้อมูลของ ${st.id} ${st.name} จาก Google Sheets...`);
+  if (!silent) showBanner(`⏳ กำลังโหลดข้อมูลของ ${st.id} ${st.name} จากระบบ...`);
   try {
-    const res = await fetch(`${gasWebAppUrl}?action=loadPlayer&studentId=${encodeURIComponent(st.id)}`);
+    const res = await fetch(`${gasWebAppUrl}?action=loadPlayer&studentId=${encodeURIComponent(st.id)}&playerName=${encodeURIComponent(st.id)}`);
     const data = await res.json();
-    if (data && data.status === "success") {
+    if (data && (data.status === "success" || data.unlockedStage)) {
       playerState.unlockedStage = Math.max(playerState.unlockedStage, Number(data.unlockedStage || 1));
       if (data.submissions && typeof data.submissions === "object") {
         playerState.submissions = playerState.submissions || {};
@@ -3648,14 +2933,16 @@ async function loadFromCloud(options) {
       saveLocalState();
       renderMap();
       renderSubmissionsTable();
-      showBanner(`☁️ โหลดข้อมูลของ ${st.id} ${st.name} สำเร็จ! (เปิดถึงด่าน ${Math.min(playerState.unlockedStage, 19)}/19 • ${playerState.totalScore.toLocaleString()} คะแนน)`);
+      if (!silent || Object.keys(playerState.submissions || {}).length > 0) {
+        showBanner(`☁️ ซิงค์ข้อมูลของ ${st.id} ${st.name} สำเร็จ! (เปิดถึงด่าน ${Math.min(playerState.unlockedStage, 19)}/19 • ${playerState.totalScore.toLocaleString()} คะแนน)`);
+      }
     } else if (data && data.status === "not_found") {
-      if (!silent) showBanner(`ℹ️ ยังไม่พบประวัติของ ${st.id} ใน Google Sheets ใช้ข้อมูลเซฟในเครื่องแทน`);
-    } else {
-      if (!silent) showBanner("⚠️ เซิร์ฟเวอร์ตอบกลับผิดปกติ ใช้ข้อมูลเซฟในเครื่องแทน");
+      if (!silent) showBanner(`ℹ️ ยังไม่พบประวัติของ ${st.id} บนระบบ เริ่มทำด่านแรกได้ทันที`);
+    } else if (!silent) {
+      showBanner("⚠️ ระบบตอบกลับไม่สมบูรณ์ ใช้ข้อมูลเซฟในเครื่องแทน");
     }
   } catch (e) {
-    if (!silent) showBanner("⚠️ ไม่สามารถดึงข้อมูลจาก URL ที่ระบุได้ ใช้ข้อมูลเซฟในเครื่องแทน");
+    if (!silent) showBanner("⚠️ ไม่สามารถเชื่อมต่อระบบคลาวด์ได้ ใช้ข้อมูลเซฟในเครื่องแทน");
   }
 }
 
@@ -3686,34 +2973,11 @@ document.addEventListener("keydown", (evt) => {
 
 (function initApp() {
   populateRosterDropdown("");
-
-  const params = new URLSearchParams(window.location.search || "");
-  const queryGas = (params.get("gas") || "").trim();
-  const querySid = (params.get("sid") || "").trim();
-  const queryTeacher = params.get("teacher") === "1";
-
-  try {
-    const savedUrl = localStorage.getItem("csai4603_gas_url") || "";
-    if (queryGas && /^https?:\/\//i.test(queryGas)) {
-      gasWebAppUrl = queryGas;
-      localStorage.setItem("csai4603_gas_url", queryGas);
-    } else if (savedUrl && /^https?:\/\//i.test(savedUrl)) {
-      gasWebAppUrl = savedUrl;
-    } else if (DEFAULT_GAS_WEBAPP_URL && /^https?:\/\//i.test(DEFAULT_GAS_WEBAPP_URL)) {
-      gasWebAppUrl = DEFAULT_GAS_WEBAPP_URL;
-    }
-  } catch (e) {}
-
-  const gasInput = document.getElementById("gas-url");
-  if (gasInput) gasInput.value = gasWebAppUrl || "";
   updateCloudBadge();
-
-  document.getElementById("code-gs-block").textContent = generateCodeGsSource();
   renderChecklistReferenceTable();
 
-  if (queryTeacher) {
-    unlockTeacherMode(false);
-  }
+  const params = new URLSearchParams(window.location.search || "");
+  const querySid = (params.get("sid") || "").trim();
 
   let initialSid = "";
   if (querySid && ROSTER_BY_ID[querySid]) {
@@ -3727,9 +2991,6 @@ document.addEventListener("keydown", (evt) => {
 
   if (initialSid) {
     selectStudentById(initialSid, { silent: true });
-    if (querySid && gasWebAppUrl) {
-      loadFromCloud({ silent: true });
-    }
   } else {
     updateIdentityBadge();
     renderMap();

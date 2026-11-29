@@ -1,0 +1,371 @@
+// ไฟล์ Code.gs สำหรับ Google Apps Script (CSAI 4603 Production Auto-Rubric Grader)
+// รองรับ LockService, รายชื่อนักศึกษา 29 คน, Anti-Keyword-Stuffing, doGet(ping/loadPlayer/loadRoster) และ doPost
+const COURSE_ROSTER = {
+  "6711500053": "นางสาวศศิกานต์ แสนบุญศรี",
+  "6711500095": "นายภูผา โกนโกสพ",
+  "6711500113": "นายภัทริทย์ จงสวัสดิ์",
+  "6711500121": "นายนนทวัชร์ สำหรับสุข",
+  "6711500442": "นายธีรภัทร ภูเจิ้น",
+  "6711501004": "นางสาวณัชรชา ปะเสระกัง",
+  "6711501418": "นายชยกร ปิติธนวุฒิ",
+  "6711501426": "นายณัฐนนท์ พูนพลับ",
+  "6711501723": "นางสาวรฐา วรปัญญพร",
+  "6711501962": "นายธนพล แสงนิมิตร",
+  "6711502317": "นายภาสวิชญ์ จารนานนท์",
+  "6711502341": "นายวินชัย คาลาเฮ โลคูเก้",
+  "6711503554": "นายทักษ์ ระยามาศ",
+  "6711505492": "นางสาวธนพร อักษรไทย",
+  "6711505567": "นายไชยวัฒน์ อักษรสมบัติ",
+  "6711506219": "นายปฏิภัทร พรหมวิหาร",
+  "6711506920": "นายนันทพงศ์ ชำนิ",
+  "6711508314": "นายตันติกร อินทร์กับจันทร์",
+  "6711509056": "นายวิศวชิต เฉลยญาณ",
+  "6711509064": "นางสาวนัจมีย์ เชิญงาม",
+  "6711509072": "นายธนภัทร์ ธัญเกยูร",
+  "6711509478": "นายนราวิชญ์ กอแก้ว",
+  "6711510252": "นายเจษฎากร บุญสืบวงษ์",
+  "6711510534": "นางสาวบูชิตา คุรุสวัสดิ์",
+  "6711510880": "นายจีรวัตร วงศ์วิริยกร",
+  "6711510997": "นางสาวชวิศา สดวกดี",
+  "6711511169": "นายพัทธพล แซ่ตั้ง",
+  "6911507280": "นายธันวา สมใยเเย้ม",
+  "6911507918": "นายกาญจนพงศ์ อินทรา"
+};
+
+const STAGE_KEYWORDS = {
+  "WEEK 1": ["dual-use","สองทาง","สังคม","สิทธิมนุษยชน","ความเสี่ยง","ควบคุม","ปลอดภัย"],
+  "WEEK 2": ["acm","ieee","public","สาธารณะ","license","gpl","mit","แจ้งเบาะแส","whistleblowing"],
+  "WEEK 3": ["iso","27001","nist","govern","ncsa","pdpc","etda","cii","ขอบเขต"],
+  "WEEK 4": ["unesco","sdaia","sense","plan","act","sia","alpha","beta","human","unacceptable"],
+  "BOSS 1": ["iso","unesco","social scoring","unacceptable","sdaia","sense","human","กฎหมาย","pdpc","ncsa"],
+  "WEEK 5": ["uncitral","functional","neutrality","signature","pki","sha-256","timestamp","log"],
+  "WEEK 6": ["place of business","fair","model theft","extraction","rate limit","dark pattern","dpa"],
+  "WEEK 7": ["มิชอบ","ddos","scope","roe","อนุญาต","penetration","disclosure","หลักฐาน"],
+  "WEEK 8": ["controller","processor","sensitive","minimization","privacy by design","72","pdpa","gdpr"],
+  "BOSS 2": ["uncitral","guardrail","human","dark pattern","controller","72","gdpr","pdpa","sha-256"],
+  "WEEK 9": ["cia","confidentiality","integrity","availability","aes","rsa","sha-256","salt","argon2"],
+  "WEEK 10": ["mfa","least privilege","segregation","rbac","abac","nist","สิทธิ์"],
+  "WEEK 11": ["default deny","stateful","waf","ngfw","shadowing","ids","ips","false positive"],
+  "WEEK 12": ["xfraud","gnn","rat","ดูดเงิน","accessibility","tokenization","pci","hsm","multi-sig"],
+  "BOSS 3": ["false positive","availability","waf","rat","liveness","tokenization","hsm","xfraud","multi-sig"],
+  "WEEK 13": ["sle","ale","aro","4t","risk acceptance","negligence","sla","availability","credit"],
+  "WEEK 14": ["bcp","drp","rto","rpo","3-2-1","immutable","offline","nist","drift","override"],
+  "WEEK 15": ["xai","explainable","black-box","contest","โต้แย้ง","bias","alignment","agi","human"],
+  "BOSS 4": ["ale","rto","rpo","3-2-1","offline","pdpc","ncsa","xai","override","sla"]
+};
+
+const REFLECTION_DEPTH_KEYWORDS = ["จริยธรรม","กฎหมาย","วิชาชีพ","ความรับผิด","รับผิดชอบ","สมดุล","สังคม","ป้องกัน","ผลกระทบ","ประยุกต์","องค์กร","มนุษย์","สิทธิ","ความเสี่ยง","โปร่งใส","ยุติธรรม","ปลอดภัย","ethics","legal","governance","risk","human","responsibility","accountability"];
+
+const STAGE_ORDER_MAP = {
+  "WEEK 1": 1,
+  "WEEK 2": 2,
+  "WEEK 3": 3,
+  "WEEK 4": 4,
+  "BOSS 1": 5,
+  "WEEK 5": 6,
+  "WEEK 6": 7,
+  "WEEK 7": 8,
+  "WEEK 8": 9,
+  "BOSS 2": 10,
+  "WEEK 9": 11,
+  "WEEK 10": 12,
+  "WEEK 11": 13,
+  "WEEK 12": 14,
+  "BOSS 3": 15,
+  "WEEK 13": 16,
+  "WEEK 14": 17,
+  "WEEK 15": 18,
+  "BOSS 4": 19
+};
+
+function hasMeaningfulText(str) {
+  const compact = String(str || "").replace(/\s+/g, "");
+  if (!compact.length) return false;
+  const seen = {};
+  let uniqueCount = 0;
+  for (let i = 0; i < compact.length; i++) {
+    const ch = compact.charAt(i);
+    if (!seen[ch]) {
+      seen[ch] = true;
+      uniqueCount++;
+    }
+  }
+  return uniqueCount >= Math.min(8, compact.length);
+}
+
+function computeNonKeywordProseLength(text, keywords) {
+  let stripped = String(text || "").toLowerCase();
+  const sortedKws = (keywords || []).slice().sort(function(a, b) { return b.length - a.length; });
+  sortedKws.forEach(function(kw) {
+    const k = String(kw || "").toLowerCase();
+    if (!k) return;
+    stripped = stripped.split(k).join(" ");
+  });
+  return stripped.replace(/[\s.,!?;:()\[\]{}"'\-–—\/\\|@#$%^&*+=<>~_]+/g, "").length;
+}
+
+function evaluateSubmissionWithRubric(stageCode, isBoss, labText, refText) {
+  const kws = STAGE_KEYWORDS[stageCode] || [];
+  const cleanLab = String(labText || "").trim();
+  const cleanRef = String(refText || "").trim();
+  const labLower = cleanLab.toLowerCase();
+  const refLower = cleanRef.toLowerCase();
+
+  const labMeaningful = hasMeaningfulText(cleanLab);
+  const refMeaningful = hasMeaningfulText(cleanRef);
+
+  const labMatched = kws.filter(function(k) { return labLower.indexOf(k) !== -1; });
+  const refStageMatched = kws.filter(function(k) { return refLower.indexOf(k) !== -1; });
+  const refDepthMatched = REFLECTION_DEPTH_KEYWORDS.filter(function(k) { return refLower.indexOf(k) !== -1; });
+
+  const labProseLen = computeNonKeywordProseLength(cleanLab, labMatched);
+  const refProseLen = computeNonKeywordProseLength(cleanRef, refStageMatched.concat(refDepthMatched));
+
+  const allMatchedMap = {};
+  labMatched.concat(refStageMatched).forEach(function(k) { allMatchedMap[k] = true; });
+  const allMatched = Object.keys(allMatchedMap);
+
+  let labLevel = 0;
+  let labStuffing = false;
+  if (cleanLab.length > 0) {
+    labLevel = 1;
+    if (labMeaningful && cleanLab.length >= 90 && labMatched.length >= 3) labLevel = 4;
+    else if (labMeaningful && cleanLab.length >= 60 && labMatched.length >= 2) labLevel = 3;
+    else if (labMeaningful && cleanLab.length >= 30 && labMatched.length >= 1) labLevel = 2;
+    if (labLevel >= 3 && labProseLen < 35) {
+      labLevel = 2;
+      labStuffing = true;
+    }
+  }
+
+  let refLevel = 0;
+  let refStuffing = false;
+  if (cleanRef.length > 0) {
+    refLevel = 1;
+    if (refMeaningful && cleanRef.length >= 80 && (refStageMatched.length >= 2 || (refStageMatched.length >= 1 && refDepthMatched.length >= 2))) refLevel = 4;
+    else if (refMeaningful && cleanRef.length >= 50 && (refStageMatched.length >= 1 || refDepthMatched.length >= 1)) refLevel = 3;
+    else if (refMeaningful && cleanRef.length >= 25) refLevel = 2;
+    if (refLevel >= 3 && refProseLen < 30) {
+      refLevel = 2;
+      refStuffing = true;
+    }
+  }
+
+  const labMax = isBoss ? 150 : 60;
+  const refMax = isBoss ? 100 : 40;
+  return {
+    labLevel: labLevel,
+    refLevel: refLevel,
+    labScore: labLevel === 0 ? 0 : Math.round(labMax * (labLevel / 4)),
+    refScore: refLevel === 0 ? 0 : Math.round(refMax * (refLevel / 4)),
+    labMax: labMax,
+    refMax: refMax,
+    reviewFlag: (labStuffing || refStuffing) ? "REVIEW_SHORT_PROSE" : "OK",
+    matchedKeywords: allMatched.join(", ")
+  };
+}
+
+function jsonResponse(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    const params = (e && e.parameter) || {};
+    const action = params.action || "ping";
+
+    if (action === "ping") {
+      return jsonResponse({
+        status: "ok",
+        message: "CSAI 4603 Production Auto-Rubric Grader Connected",
+        stages: Object.keys(STAGE_KEYWORDS).length,
+        rosterCount: Object.keys(COURSE_ROSTER).length
+      });
+    }
+
+    if (action === "loadRoster") {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const pSheet = ss.getSheetByName("Players");
+      const progressMap = {};
+      if (pSheet && pSheet.getLastRow() > 1) {
+        const pRows = pSheet.getDataRange().getValues();
+        for (let i = 1; i < pRows.length; i++) {
+          const sid = String(pRows[i][1] || "").trim();
+          if (!sid) continue;
+          progressMap[sid] = {
+            studentId: sid,
+            studentName: String(pRows[i][2] || COURSE_ROSTER[sid] || ""),
+            unlockedStage: Number(pRows[i][3] || 1),
+            submittedCount: Number(pRows[i][4] || 0),
+            totalScore: Number(pRows[i][5] || 0),
+            lastStageCode: String(pRows[i][6] || ""),
+            updatedAt: pRows[i][0] ? new Date(pRows[i][0]).toLocaleString("th-TH") : ""
+          };
+        }
+      }
+      return jsonResponse({ status: "success", rosterProgress: progressMap });
+    }
+
+    if (action === "loadPlayer") {
+      const studentId = String(params.studentId || params.playerName || "").trim();
+      if (!studentId) {
+        return jsonResponse({ status: "error", message: "Missing studentId" });
+      }
+      if (!COURSE_ROSTER[studentId]) {
+        return jsonResponse({ status: "error", message: "Student ID not in CSAI 4603 roster: " + studentId });
+      }
+
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const pSheet = ss.getSheetByName("Players");
+      const sSheet = ss.getSheetByName("Submissions");
+
+      let unlockedStage = 1;
+      let totalScore = 0;
+      let found = false;
+
+      if (pSheet && pSheet.getLastRow() > 1) {
+        const pRows = pSheet.getDataRange().getValues();
+        for (let i = 1; i < pRows.length; i++) {
+          if (String(pRows[i][1] || "").trim() === studentId) {
+            found = true;
+            unlockedStage = Math.max(unlockedStage, Number(pRows[i][3] || 1));
+            totalScore = Number(pRows[i][5] || 0);
+          }
+        }
+      }
+
+      const submissions = {};
+      if (sSheet && sSheet.getLastRow() > 1) {
+        const sRows = sSheet.getDataRange().getValues();
+        for (let i = 1; i < sRows.length; i++) {
+          if (String(sRows[i][1] || "").trim() === studentId) {
+            found = true;
+            const stageCode = String(sRows[i][3] || "");
+            const stageOrder = STAGE_ORDER_MAP[stageCode];
+            if (!stageOrder) continue;
+            const isBoss = stageCode.indexOf("BOSS") === 0;
+            const labLevel = Number(String(sRows[i][6] || "1").replace(/[^0-9]/g, "")) || 1;
+            const refLevel = Number(String(sRows[i][8] || "1").replace(/[^0-9]/g, "")) || 1;
+            const kwStr = String(sRows[i][11] || "");
+            submissions[stageOrder] = {
+              stageOrder: stageOrder,
+              stageCode: stageCode,
+              quizScore: Number(sRows[i][4] || 0),
+              labScore: Number(sRows[i][5] || 0),
+              labMax: isBoss ? 150 : 60,
+              labLevel: labLevel,
+              refScore: Number(sRows[i][7] || 0),
+              refMax: isBoss ? 100 : 40,
+              refLevel: refLevel,
+              totalStageScore: Number(sRows[i][9] || 0),
+              maxStageScore: isBoss ? 500 : 200,
+              reviewFlag: String(sRows[i][10] || "OK"),
+              matchedKeywords: kwStr ? kwStr.split(",").map(function(x) { return x.trim(); }).filter(Boolean) : [],
+              labText: String(sRows[i][12] || ""),
+              refText: String(sRows[i][13] || ""),
+              timestamp: sRows[i][0] ? new Date(sRows[i][0]).toLocaleString("th-TH") : ""
+            };
+          }
+        }
+      }
+
+      if (!found) {
+        return jsonResponse({ status: "not_found", studentId: studentId, studentName: COURSE_ROSTER[studentId] });
+      }
+      return jsonResponse({
+        status: "success",
+        studentId: studentId,
+        studentName: COURSE_ROSTER[studentId],
+        unlockedStage: unlockedStage,
+        totalScore: totalScore,
+        submissions: submissions
+      });
+    }
+
+    return jsonResponse({ status: "error", message: "Unknown action: " + action });
+  } catch (err) {
+    return jsonResponse({ status: "error", message: err.toString() });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const data = JSON.parse(e.postData.contents);
+    const studentId = String(data.studentId || "").trim();
+    if (!studentId || !COURSE_ROSTER[studentId]) {
+      return jsonResponse({ status: "error", message: "Invalid or unregistered Student ID: " + studentId });
+    }
+    const officialName = COURSE_ROSTER[studentId];
+
+    const stageCode = String(data.stageCode || "").trim();
+    if (!STAGE_ORDER_MAP[stageCode]) {
+      return jsonResponse({ status: "error", message: "Unknown stageCode: " + stageCode });
+    }
+
+    const isBoss = stageCode.indexOf("BOSS") === 0;
+    const quizMax = isBoss ? 250 : 100;
+    const quizScore = Math.max(0, Math.min(quizMax, Math.round(Number(data.quizScore || 0))));
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
+    const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
+
+    if (pSheet.getLastRow() === 0) {
+      pSheet.appendRow(["UpdatedAt", "StudentID", "StudentName", "UnlockedStage", "SubmittedCount", "TotalScore", "LastStageCode"]);
+    }
+    if (sSheet.getLastRow() === 0) {
+      sSheet.appendRow([
+        "Timestamp", "StudentID", "StudentName", "StageCode", "QuizScore",
+        "LabScore", "LabLevel", "RefScore", "RefLevel",
+        "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
+      ]);
+    }
+
+    const grade = evaluateSubmissionWithRubric(
+      stageCode, isBoss, data.labOutput || "", data.reflectionText || ""
+    );
+    const totalStageScore = quizScore + grade.labScore + grade.refScore;
+
+    sSheet.appendRow([
+      new Date(), studentId, officialName, stageCode, quizScore,
+      grade.labScore, "Level " + grade.labLevel,
+      grade.refScore, "Level " + grade.refLevel,
+      totalStageScore, grade.reviewFlag, grade.matchedKeywords,
+      data.labOutput || "", data.reflectionText || ""
+    ]);
+
+    // Upsert player summary row in Players sheet (protected by ScriptLock)
+    const pRows = pSheet.getDataRange().getValues();
+    let existingRowIdx = -1;
+    for (let i = 1; i < pRows.length; i++) {
+      if (String(pRows[i][1] || "").trim() === studentId) {
+        existingRowIdx = i + 1;
+        break;
+      }
+    }
+    const unlockedStage = Math.max(1, Math.min(20, Number(data.unlockedStage || 1)));
+    const submittedCount = Math.max(0, Math.min(19, Number(data.submittedCount || 0)));
+    const totalScore = Math.max(0, Math.min(5000, Number(data.totalScore || 0)));
+    const summaryRow = [new Date(), studentId, officialName, unlockedStage, submittedCount, totalScore, stageCode];
+    if (existingRowIdx > 0) {
+      pSheet.getRange(existingRowIdx, 1, 1, summaryRow.length).setValues([summaryRow]);
+    } else {
+      pSheet.appendRow(summaryRow);
+    }
+
+    return jsonResponse({
+      status: "success",
+      studentId: studentId,
+      studentName: officialName,
+      grade: grade,
+      totalStageScore: totalStageScore
+    });
+  } catch (err) {
+    return jsonResponse({ status: "error", message: err.toString() });
+  } finally {
+    try { lock.releaseLock(); } catch (e2) {}
+  }
+}
