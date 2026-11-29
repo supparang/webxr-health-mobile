@@ -1,13 +1,11 @@
 /*
  * CSAI2401 Cloud Auth & Google Sheets Sync Configuration
  *
- * วิธีเปิดใช้งาน:
- * วาง URL ของ Google Apps Script Web App (ลงท้ายด้วย /exec) ลงในตัวแปรด้านล่าง
- * ดูขั้นตอนละเอียดใน csai2104/apps-script/README-SETUP-TH.md
+ * เชื่อมต่อกับ Google Apps Script Web App (CSAI2401_CloudAuthSync.gs)
+ * ดูขั้นตอนดูแลระบบใน csai2104/apps-script/README-SETUP-TH.md
  */
 window.CSAI2401_CLOUD_CONFIG = {
-  // ตัวอย่าง: 'https://script.google.com/macros/s/AKfycb.../exec'
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbzu6eg9ScI4dVc3VU79bTqEBAcfqcUkPr4WTtlywJfgPorcSRT0RMDOn0uNcjk0x6Q7DA/exec',
   requireLogin: true,
   requirePin: true,
 };
