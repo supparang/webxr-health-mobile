@@ -314,14 +314,10 @@ function doPost(e) {
     const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
 
     if (pSheet.getLastRow() === 0) {
-      pSheet.appendRow(["UpdatedAt", "StudentID", "StudentName", "UnlockedStage", "SubmittedCount", "TotalScore", "LastStageCode"]);
+      pSheet.appendRow(PLAYERS_HEADERS);
     }
     if (sSheet.getLastRow() === 0) {
-      sSheet.appendRow([
-        "Timestamp", "StudentID", "StudentName", "StageCode", "QuizScore",
-        "LabScore", "LabLevel", "RefScore", "RefLevel",
-        "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
-      ]);
+      sSheet.appendRow(SUBMISSIONS_HEADERS);
     }
 
     const grade = evaluateSubmissionWithRubric(
@@ -369,3 +365,53 @@ function doPost(e) {
     try { lock.releaseLock(); } catch (e2) {}
   }
 }
+
+const PLAYERS_HEADERS = [
+  "UpdatedAt", "StudentID", "StudentName", "UnlockedStage", "SubmittedCount", "TotalScore", "LastStageCode"
+];
+
+const SUBMISSIONS_HEADERS = [
+  "Timestamp", "StudentID", "StudentName", "StageCode", "QuizScore",
+  "LabScore", "LabLevel", "RefScore", "RefLevel",
+  "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
+];
+
+// ============================================================================
+// ฟังก์ชันสำหรับอาจารย์กด Run ครั้งเดียวใน Apps Script เพื่อสร้างหัวตารางและรายชื่อ 29 คนทันที
+// วิธีใช้: เลือกฟังก์ชัน "setupSheets" ที่แถบด้านบนของ Apps Script แล้วกด ▶ Run (เรียกใช้)
+// ============================================================================
+function setupSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
+  const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
+
+  if (pSheet.getLastRow() === 0) {
+    pSheet.appendRow(PLAYERS_HEADERS);
+    pSheet.setFrozenRows(1);
+    pSheet.getRange(1, 1, 1, PLAYERS_HEADERS.length).setFontWeight("bold");
+  }
+  if (sSheet.getLastRow() === 0) {
+    sSheet.appendRow(SUBMISSIONS_HEADERS);
+    sSheet.setFrozenRows(1);
+    sSheet.getRange(1, 1, 1, SUBMISSIONS_HEADERS.length).setFontWeight("bold");
+  }
+
+  // เติมรายชื่อนักศึกษาทั้ง 29 คนลงในชีต Players (ข้ามคนที่มีอยู่แล้ว ไม่เขียนทับคะแนนเดิม)
+  const existingIds = {};
+  const pRows = pSheet.getDataRange().getValues();
+  for (let i = 1; i < pRows.length; i++) {
+    const sid = String(pRows[i][1] || "").trim();
+    if (sid) existingIds[sid] = true;
+  }
+
+  let addedCount = 0;
+  Object.keys(COURSE_ROSTER).forEach(function(sid) {
+    if (!existingIds[sid]) {
+      pSheet.appendRow(["", sid, COURSE_ROSTER[sid], 1, 0, 0, ""]);
+      addedCount++;
+    }
+  });
+
+  Logger.log("setupSheets เสร็จสมบูรณ์! สร้างหัวตาราง Players/Submissions และเพิ่มรายชื่อนักศึกษาใหม่ " + addedCount + " คน");
+}
+
