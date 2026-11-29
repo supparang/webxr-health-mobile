@@ -42,10 +42,10 @@
   window.UXQ_SECTION_101_ROSTER = section101Roster;
 
   /* Latest verified deployment: receiver v4 + uxq_student_progress JSONP */
-  const receiverUrl = 'https://script.google.com/macros/s/AKfycbzw1_j4b98wxVWuUlEwFKl_jlZkprDjESt5cHIEdgT4lrT2xbt8bj0vWTu6VpTziBlepQ/exec';
+  const receiverUrl = 'https://script.google.com/macros/s/AKfycbxw62AUB-AkKb1scIqzvpe9U87cy-r8AKgOtUPzRgAq5GqvRXKO7MV1hMdYh8_Y8JhZWw/exec';
   const defaults = {
     receiverUrl: receiverUrl,
-    receiverDeploymentId: 'AKfycbzw1_j4b98wxVWuUlEwFKl_jlZkprDjESt5cHIEdgT4lrT2xbt8bj0vWTu6VpTziBlepQ',
+    receiverDeploymentId: 'AKfycbxw62AUB-AkKb1scIqzvpe9U87cy-r8AKgOtUPzRgAq5GqvRXKO7MV1hMdYh8_Y8JhZWw',
     receiverVersion: 'uxq-receiver-v4.2',
     progressVersion: 'uxq-progress-restore-v1.4',
     studioConfirmationVersion: '20260726-STUDIO-CONFIRMATION-PRODUCTION-V2',
@@ -58,7 +58,7 @@
     roster: section101Roster,
     allowGuestPractice: !classroomMode,
     maxQueuedAttempts: 12,
-    version: '20261128-csai2601-v7.0-term2-2569-sec101-roster'
+    version: '20261128-csai2601-v7.1-term2-2569-sec101-live-sheet'
   };
 
   const existing = (window.UXQ_CLASSROOM_CONFIG && typeof window.UXQ_CLASSROOM_CONFIG === 'object') ? window.UXQ_CLASSROOM_CONFIG : {};
