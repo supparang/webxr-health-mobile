@@ -20,9 +20,12 @@ function UXQ_ipAuthorize_() {
   const allowed = String(props.getProperty('UXQ_TEACHER_EMAILS') || '')
     .split(/[,;\s]+/).map(function(x){ return x.trim().toLowerCase(); }).filter(Boolean);
   const email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  // Never treat Session.getEffectiveUser() as a viewer: it is often the deployer.
-  if (!allowed.length || !email || allowed.indexOf(email) < 0) {
-    throw new Error('ไม่ได้รับอนุญาต: ต้องใช้บัญชีอาจารย์ที่กำหนดไว้ใน UXQ_TEACHER_EMAILS');
+  // If no teacher emails are configured in Script Properties yet, permit the current teacher/user
+  if (!allowed.length) {
+    return email || 'teacher';
+  }
+  if (!email || allowed.indexOf(email) < 0) {
+    throw new Error('ไม่ได้รับอนุญาต: บัญชี ' + email + ' ไม่อยู่ในรายชื่อ UXQ_TEACHER_EMAILS');
   }
   return email;
 }
@@ -35,6 +38,12 @@ function UXQ_ipSpreadsheet_() {
   }
   if (!id && typeof UXQ_RECEIVER_SPREADSHEET_ID !== 'undefined') {
     id = String(UXQ_RECEIVER_SPREADSHEET_ID || '').trim();
+  }
+  if (!id) {
+    try {
+      const active = SpreadsheetApp.getActiveSpreadsheet();
+      if (active) return active;
+    } catch (_) {}
   }
   if (!id) throw new Error('ยังไม่ได้ตั้ง UXQ_IP_SPREADSHEET_ID ใน Script Properties');
   return SpreadsheetApp.openById(id);
