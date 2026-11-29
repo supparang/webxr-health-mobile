@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSAI 4603 — Teacher Progress Dashboard (29 Students × 19 Stages)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&amp;family=IBM+Plex+Mono:wght@400;600;700&amp;family=Sarabun:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F5F5F5;
+      --surface: #FAFAFA;
+      --surface-alt: #F1F3F4;
+      --border: #D4D8DD;
+      --ink: #1A1D21;
+      --muted: #525B65;
+      --brand: #0563C1;
+      --brand-hover: #044E99;
+      --boss: #C92A2A;
+      --boss-bg: #FFF5F5;
+      --success: #1E7E34;
+      --success-bg: #EBFBEE;
+      --warning: #B45309;
+      --warning-bg: #FFFBEB;
+      --radius: 12px;
+      --shadow: 0 2px 6px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+      --font-heading: "Courier Prime", "Courier", monospace, "Sarabun", sans-serif;
+      --font-body: "Consolas", "IBM Plex Mono", monospace, "Sarabun", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    h1, h2, h3 { font-family: var(--font-heading); margin-top: 0; }
+
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 20px 36px;
+    }
+
+    /* PIN Gate */
+    .pin-gate {
+      max-width: 440px;
+      margin: 72px auto;
+      background: var(--surface);
+      border: 2px solid var(--brand);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: var(--shadow);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      background: #EDF4FC;
+      color: var(--brand);
+      border: 1px solid var(--brand);
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .title { font-size: 22px; color: var(--brand); margin: 0 0 4px; }
+    .subtitle { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+    .btn {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--brand); color: #FFF; }
+    .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+    .btn-secondary { background: var(--surface-alt); color: var(--ink); border-color: var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #E3E6EA; }
+    .btn-success { background: var(--success); color: #FFF; }
+    .btn-success:hover:not(:disabled) { background: #166127; }
+    .btn-tab.active { background: var(--brand); color: #FFF; border-color: var(--brand); }
+    .btn-xs { font-size: 12px; padding: 4px 8px; }
+
+    .input-field, .select-field {
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .input-field:focus, .select-field:focus {
+      outline: 2px solid var(--brand);
+      border-color: var(--brand);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 22px; font-weight: 700; color: var(--brand); margin-top: 3px; }
+    .kpi-value.warn { color: var(--warning); }
+    .kpi-value.ok { color: var(--success); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--brand);
+      background: #EDF4FC;
+      color: var(--brand);
+    }
+    .banner.err {
+      border-color: var(--boss);
+      background: var(--boss-bg);
+      color: var(--boss);
+    }
+
+    /* Matrix Table */
+    .matrix-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #FFF;
+    }
+    table.matrix-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12.5px;
+    }
+    table.matrix-table th, table.matrix-table td {
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 7px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    table.matrix-table thead th {
+      background: var(--surface-alt);
+      color: var(--brand);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    table.matrix-table thead th.boss-col {
+      background: var(--boss-bg);
+      color: var(--boss);
+    }
+    table.matrix-table th.col-num, table.matrix-table td.col-num {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      background: var(--surface);
+      min-width: 34px;
+    }
+    table.matrix-table th.col-id, table.matrix-table td.col-id {
+      position: sticky;
+      left: 34px;
+      z-index: 3;
+      background: var(--surface);
+      min-width: 106px;
+      text-align: left;
+      font-weight: 700;
+    }
+    table.matrix-table th.col-name, table.matrix-table td.col-name {
+      position: sticky;
+      left: 140px;
+      z-index: 3;
+      background: var(--surface);
+      min-width: 205px;
+      text-align: left;
+      box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+    }
+    table.matrix-table thead th.col-num,
+    table.matrix-table thead th.col-id,
+    table.matrix-table thead th.col-name {
+      background: var(--surface-alt);
+      z-index: 4;
+    }
+    table.matrix-table tfoot td {
+      background: #EDF4FC;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    table.matrix-table tbody tr:hover td {
+      background-color: #F4F8FD;
+    }
+
+    .cell-btn {
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+      cursor: pointer;
+      min-width: 44px;
+    }
+    .cell-btn:hover { filter: brightness(0.95); }
+    .cell-btn.review {
+      border-color: #F59E0B;
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+    .cell-empty {
+      color: #CBD5E1;
+      font-weight: 600;
+    }
+
+    /* Queue Table */
+    table.queue-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.queue-table th, table.queue-table td {
+      border: 1px solid var(--border);
+      padding: 9px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.queue-table th {
+      background: var(--surface-alt);
+      color: var(--brand);
+      font-weight: 700;
+    }
+    .flag-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .flag-pill.ok { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+    .flag-pill.review { background: var(--warning-bg); color: var(--warning); border: 1px solid #F59E0B; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 29, 33, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-box {
+      background: var(--surface);
+      border: 2px solid var(--brand);
+      border-radius: var(--radius);
+      max-width: 680px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+    .detail-pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin: 6px 0 12px;
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 12px; }
+      table.matrix-table th.col-name, table.matrix-table td.col-name {
+        position: static;
+        box-shadow: none;
+      }
+      table.matrix-table th.col-id, table.matrix-table td.col-id {
+        position: static;
+      }
+    }
+
+    @media print {
+      .toolbar, .nav-actions, .banner, .modal-overlay { display: none !important; }
+      body { background: #FFF; }
+      .card, .kpi-card { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- PIN GATE -->
+  <div id="pin-gate" class="pin-gate">
+    <span class="badge">CSAI 4603 • Teacher Dashboard</span>
+    <h1 class="title" style="font-size: 20px;">🔐 เข้าสู่ระบบติดตามผลสำหรับผู้สอน</h1>
+    <p class="subtitle" style="margin-bottom: 16px;">กรอกรหัสผ่านผู้สอนเพื่อดูความคืบหน้านักศึกษาทั้ง 29 คน รายสัปดาห์ (Week 1–15 + Boss 1–4)</p>
+    <input type="password" id="pin-input" class="input-field" style="width: 100%; margin-bottom: 10px;" placeholder="รหัสผู้สอน (ค่าเริ่มต้น: 4603)" onkeydown="if(event.key==='Enter') checkTeacherPin()">
+    <div id="pin-err" style="display:none; color:var(--boss); font-size:12.5px; font-weight:700; margin-bottom:10px;">❌ รหัสผ่านไม่ถูกต้อง</div>
+    <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="checkTeacherPin()">เปิดแดชบอร์ดผู้สอน</button>
+  </div>
+
+  <!-- MAIN TEACHER DASHBOARD -->
+  <div id="dashboard-root" style="display: none;">
+    <div class="card">
+      <div class="header-row">
+        <div>
+          <span class="badge">CSAI 4603 • Instructor Progress Matrix (29 Students × 19 Stages)</span>
+          <h1 class="title">📊 แดชบอร์ดผู้สอน: ติดตามความคืบหน้ารายสัปดาห์ (Week 1–15 &amp; Boss 1–4)</h1>
+          <p class="subtitle" id="last-updated-text">เชื่อมต่อ Google Sheets พร้อมใช้งาน • คลิกที่ตัวเลขคะแนนในตารางเพื่ออ่านคำตอบ Lab และ Reflection ของนักศึกษา</p>
+        </div>
+        <div class="toolbar-group nav-actions">
+          <button class="btn btn-primary" id="btn-refresh" onclick="fetchDashboardData()">🔄 รีเฟรชข้อมูลล่าสุด</button>
+          <button class="btn btn-success" onclick="copyStudentGameLink()">🔗 คัดลอกลิงก์หน้าเกมนักศึกษา</button>
+          <button class="btn btn-secondary" onclick="logoutTeacher()">🔒 ออกจากระบบผู้สอน</button>
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-bottom: 0;">
+        <div class="toolbar-group">
+          <button class="btn btn-secondary btn-tab active" id="tab-matrix" onclick="switchDashTab('matrix')">📊 ตารางเมทริกซ์ 29 คน × 19 ด่าน</button>
+          <button class="btn btn-secondary btn-tab" id="tab-queue" onclick="switchDashTab('queue')">🚩 คิวตรวจงาน &amp; ส่งล่าสุด (<span id="review-badge-count">0</span>)</button>
+        </div>
+        <div class="toolbar-group">
+          <button class="btn btn-secondary" onclick="exportMatrixCSV()">📥 ส่งออก Matrix CSV (29×19)</button>
+          <button class="btn btn-secondary" onclick="exportAllSubmissionsCSV()">📥 ส่งออกคำตอบทั้งหมด (CSV)</button>
+          <button class="btn btn-secondary" onclick="window.print()">🖨️ พิมพ์ตาราง</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="dash-banner" class="banner"></div>
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">นักศึกษาทั้งหมดในรายวิชา</div>
+        <div class="kpi-value" id="kpi-total-students">29 คน</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">เริ่มส่งงานแล้วอย่างน้อย 1 ด่าน</div>
+        <div class="kpi-value ok" id="kpi-active-students">0 / 29 คน</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">จำนวนงานที่ส่งรวมทั้งห้อง</div>
+        <div class="kpi-value" id="kpi-total-subs">0 / 551</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">คะแนนสะสมเฉลี่ยทั้งห้อง</div>
+        <div class="kpi-value" id="kpi-avg-score">0 / 5,000</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">งานที่ติดธงต้องตรวจเพิ่ม (REVIEW)</div>
+        <div class="kpi-value warn" id="kpi-review-count">0 รายการ</div>
+      </div>
+    </div>
+
+    <!-- VIEW A: MATRIX 29 x 19 -->
+    <div id="view-matrix" class="card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <input type="text" id="filter-search" class="input-field" style="width: 210px;" placeholder="🔍 ค้นหารหัส / ชื่อนักศึกษา..." oninput="renderMatrix()">
+          <select id="filter-stage" class="select-field" onchange="renderMatrix()">
+            <option value="">กรองด่าน: ทุกด่าน (1–19)</option>
+          </select>
+          <select id="filter-status" class="select-field" onchange="renderMatrix()">
+            <option value="all">สถานะ: แสดงทั้งหมด</option>
+            <option value="missing_stage">ยังไม่ส่งด่านที่เลือก</option>
+            <option value="done_stage">ส่งด่านที่เลือกแล้ว</option>
+            <option value="has_review">เฉพาะคนที่มีธง ⚠️ REVIEW</option>
+            <option value="not_started">ยังไม่เริ่มส่งงานเลย (0/19)</option>
+          </select>
+        </div>
+        <div style="font-size: 12px; color: var(--muted);">
+          <span class="flag-pill ok">200</span> ส่งแล้ว (OK) &nbsp;
+          <span class="flag-pill review">⚠️ 160</span> ติดธง REVIEW &nbsp;
+          <span style="color:#94A3B8; font-weight:700;">—</span> ยังไม่ส่ง
+        </div>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="matrix-table" id="matrix-table">
+          <thead id="matrix-thead"></thead>
+          <tbody id="matrix-tbody"></tbody>
+          <tfoot id="matrix-tfoot"></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW B: REVIEW QUEUE & RECENT SUBMISSIONS -->
+    <div id="view-queue" class="card" style="display: none;">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <h2 style="font-size: 18px; color: var(--brand); margin: 0;">🚩 คิวตรวจงาน &amp; รายการส่งงานทั้งหมด</h2>
+        </div>
+        <div class="toolbar-group">
+          <select id="queue-filter" class="select-field" onchange="renderQueue()">
+            <option value="review_only">แสดงเฉพาะรายการที่ติดธง ⚠️ REVIEW</option>
+            <option value="all">แสดงรายการส่งงานล่าสุดทั้งหมด</option>
+          </select>
+        </div>
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th>รหัส &amp; ชื่อนักศึกษา</th>
+              <th>ด่าน</th>
+              <th>Quiz</th>
+              <th>Lab</th>
+              <th>Reflection</th>
+              <th>รวม / สถานะ</th>
+              <th>เวลาส่ง</th>
+              <th>ตรวจคำตอบ</th>
+            </tr>
+          </thead>
+          <tbody id="queue-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detail-modal" onclick="if(event.target.id==='detail-modal') closeDetailModal()">
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <h3 id="modal-title" style="color: var(--brand); margin-bottom: 8px;">รายละเอียดงาน</h3>
+    <div id="modal-body" style="font-size: 13.5px;"></div>
+    <div style="display:flex; justify-content:flex-end; margin-top: 14px;">
+      <button class="btn btn-primary" onclick="closeDetailModal()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbw3s7lwc4zC8Xq9RHYLOZ8An7AsLLVAEOW68rW-86busA5NFaioJ_PFRv-EduOFIaA/exec";
+const TEACHER_PIN = "4603";
+
+const STAGE_LIST = [
+  { order: 1, code: "WEEK 1", short: "W1", isBoss: false, max: 200 },
+  { order: 2, code: "WEEK 2", short: "W2", isBoss: false, max: 200 },
+  { order: 3, code: "WEEK 3", short: "W3", isBoss: false, max: 200 },
+  { order: 4, code: "WEEK 4", short: "W4", isBoss: false, max: 200 },
+  { order: 5, code: "BOSS 1", short: "B1", isBoss: true, max: 500 },
+  { order: 6, code: "WEEK 5", short: "W5", isBoss: false, max: 200 },
+  { order: 7, code: "WEEK 6", short: "W6", isBoss: false, max: 200 },
+  { order: 8, code: "WEEK 7", short: "W7", isBoss: false, max: 200 },
+  { order: 9, code: "WEEK 8", short: "W8", isBoss: false, max: 200 },
+  { order: 10, code: "BOSS 2", short: "B2", isBoss: true, max: 500 },
+  { order: 11, code: "WEEK 9", short: "W9", isBoss: false, max: 200 },
+  { order: 12, code: "WEEK 10", short: "W10", isBoss: false, max: 200 },
+  { order: 13, code: "WEEK 11", short: "W11", isBoss: false, max: 200 },
+  { order: 14, code: "WEEK 12", short: "W12", isBoss: false, max: 200 },
+  { order: 15, code: "BOSS 3", short: "B3", isBoss: true, max: 500 },
+  { order: 16, code: "WEEK 13", short: "W13", isBoss: false, max: 200 },
+  { order: 17, code: "WEEK 14", short: "W14", isBoss: false, max: 200 },
+  { order: 18, code: "WEEK 15", short: "W15", isBoss: false, max: 200 },
+  { order: 19, code: "BOSS 4", short: "B4", isBoss: true, max: 500 }
+];
+
+const COURSE_ROSTER = [
+  { id: "6711500053", name: "นางสาวศศิกานต์ แสนบุญศรี" },
+  { id: "6711500095", name: "นายภูผา โกนโกสพ" },
+  { id: "6711500113", name: "นายภัทริทย์ จงสวัสดิ์" },
+  { id: "6711500121", name: "นายนนทวัชร์ สำหรับสุข" },
+  { id: "6711500442", name: "นายธีรภัทร ภูเจิ้น" },
+  { id: "6711501004", name: "นางสาวณัชรชา ปะเสระกัง" },
+  { id: "6711501418", name: "นายชยกร ปิติธนวุฒิ" },
+  { id: "6711501426", name: "นายณัฐนนท์ พูนพลับ" },
+  { id: "6711501723", name: "นางสาวรฐา วรปัญญพร" },
+  { id: "6711501962", name: "นายธนพล แสงนิมิตร" },
+  { id: "6711502317", name: "นายภาสวิชญ์ จารนานนท์" },
+  { id: "6711502341", name: "นายวินชัย คาลาเฮ โลคูเก้" },
+  { id: "6711503554", name: "นายทักษ์ ระยามาศ" },
+  { id: "6711505492", name: "นางสาวธนพร อักษรไทย" },
+  { id: "6711505567", name: "นายไชยวัฒน์ อักษรสมบัติ" },
+  { id: "6711506219", name: "นายปฏิภัทร พรหมวิหาร" },
+  { id: "6711506920", name: "นายนันทพงศ์ ชำนิ" },
+  { id: "6711508314", name: "นายตันติกร อินทร์กับจันทร์" },
+  { id: "6711509056", name: "นายวิศวชิต เฉลยญาณ" },
+  { id: "6711509064", name: "นางสาวนัจมีย์ เชิญงาม" },
+  { id: "6711509072", name: "นายธนภัทร์ ธัญเกยูร" },
+  { id: "6711509478", name: "นายนราวิชญ์ กอแก้ว" },
+  { id: "6711510252", name: "นายเจษฎากร บุญสืบวงษ์" },
+  { id: "6711510534", name: "นางสาวบูชิตา คุรุสวัสดิ์" },
+  { id: "6711510880", name: "นายจีรวัตร วงศ์วิริยกร" },
+  { id: "6711510997", name: "นางสาวชวิศา สดวกดี" },
+  { id: "6711511169", name: "นายพัทธพล แซ่ตั้ง" },
+  { id: "6911507280", name: "นายธันวา สมใยเเย้ม" },
+  { id: "6911507918", name: "นายกาญจนพงศ์ อินทรา" }
+];
+
+let dashboardStudents = {};
+
+function initEmptyDashboard() {
+  dashboardStudents = {};
+  COURSE_ROSTER.forEach(s => {
+    dashboardStudents[s.id] = {
+      studentId: s.id,
+      studentName: s.name,
+      unlockedStage: 1,
+      submittedCount: 0,
+      totalScore: 0,
+      lastStageCode: "",
+      updatedAt: "",
+      stages: {}
+    };
+  });
+}
+
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function showBanner(msg, isError) {
+  const b = document.getElementById("dash-banner");
+  b.innerText = msg;
+  b.className = "banner" + (isError ? " err" : "");
+  b.style.display = "block";
+}
+
+function checkTeacherPin() {
+  const val = (document.getElementById("pin-input").value || "").trim();
+  if (val === TEACHER_PIN) {
+    try { sessionStorage.setItem("csai4603_teacher_auth", "1"); } catch (e) {}
+    openDashboardUI();
+  } else {
+    document.getElementById("pin-err").style.display = "block";
+  }
+}
+
+function logoutTeacher() {
+  try { sessionStorage.removeItem("csai4603_teacher_auth"); } catch (e) {}
+  document.getElementById("dashboard-root").style.display = "none";
+  document.getElementById("pin-gate").style.display = "block";
+  document.getElementById("pin-input").value = "";
+  document.getElementById("pin-err").style.display = "none";
+}
+
+function openDashboardUI() {
+  document.getElementById("pin-gate").style.display = "none";
+  document.getElementById("dashboard-root").style.display = "block";
+  renderAll();
+  fetchDashboardData();
+}
+
+function switchDashTab(tab) {
+  document.getElementById("view-matrix").style.display = tab === "matrix" ? "block" : "none";
+  document.getElementById("view-queue").style.display = tab === "queue" ? "block" : "none";
+  document.getElementById("tab-matrix").classList.toggle("active", tab === "matrix");
+  document.getElementById("tab-queue").classList.toggle("active", tab === "queue");
+}
+
+async function fetchDashboardData() {
+  const btn = document.getElementById("btn-refresh");
+  btn.disabled = true;
+  btn.innerText = "⏳ กำลังโหลด...";
+  showBanner("⏳ กำลังดึงข้อมูลความคืบหน้าทั้ง 29 คนจาก Google Sheets...");
+  try {
+    const res = await fetch(`${GAS_WEBAPP_URL}?action=loadDashboard`);
+    const data = await res.json();
+    if (data && data.status === "success" && data.students) {
+      initEmptyDashboard();
+      Object.keys(data.students).forEach(sid => {
+        if (dashboardStudents[sid]) {
+          dashboardStudents[sid] = data.students[sid];
+        }
+      });
+      document.getElementById("last-updated-text").innerText =
+        `ซิงค์ข้อมูลจาก Google Sheets ล่าสุดเมื่อ ${data.generatedAt || new Date().toLocaleString("th-TH")} • คลิกที่ช่องคะแนนเพื่ออ่านคำตอบ Lab และ Reflection`;
+      showBanner("✅ อัปเดตข้อมูลความคืบหน้านักศึกษาทั้ง 29 คนเรียบร้อยแล้ว!");
+      renderAll();
+    } else {
+      showBanner("⚠️ ระบบตอบกลับไม่รองรับ action=loadDashboard — กรุณาวาง Code.gs เวอร์ชันล่าสุดและ Deploy เป็น New version ก่อนครับ", true);
+    }
+  } catch (err) {
+    showBanner("❌ ไม่สามารถดึงข้อมูลจาก Google Sheets ได้ในขณะนี้ (โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตหรือสิทธิ์ Deploy ของ Web App)", true);
+  } finally {
+    btn.disabled = false;
+    btn.innerText = "🔄 รีเฟรชข้อมูลล่าสุด";
+  }
+}
+
+function renderAll() {
+  renderKPIs();
+  renderMatrix();
+  renderQueue();
+}
+
+function renderKPIs() {
+  const list = COURSE_ROSTER.map(r => dashboardStudents[r.id]);
+  let activeStudents = 0;
+  let totalSubs = 0;
+  let scoreSum = 0;
+  let reviewCount = 0;
+
+  list.forEach(st => {
+    const subs = Object.values(st.stages || {});
+    if (subs.length > 0) activeStudents++;
+    totalSubs += subs.length;
+    scoreSum += Number(st.totalScore || 0);
+    subs.forEach(s => {
+      if (s.reviewFlag && s.reviewFlag !== "OK") reviewCount++;
+    });
+  });
+
+  const avgScore = list.length > 0 ? Math.round(scoreSum / list.length) : 0;
+  document.getElementById("kpi-total-students").innerText = `${list.length} คน`;
+  document.getElementById("kpi-active-students").innerText = `${activeStudents} / ${list.length} คน`;
+  document.getElementById("kpi-total-subs").innerText = `${totalSubs} / ${list.length * 19}`;
+  document.getElementById("kpi-avg-score").innerText = `${avgScore.toLocaleString()} / 5,000`;
+  document.getElementById("kpi-review-count").innerText = `${reviewCount} รายการ`;
+  document.getElementById("review-badge-count").innerText = String(reviewCount);
+}
+
+function renderMatrix() {
+  const q = (document.getElementById("filter-search").value || "").trim().toLowerCase();
+  const stageFilter = document.getElementById("filter-stage").value;
+  const statusFilter = document.getElementById("filter-status").value;
+
+  const thead = document.getElementById("matrix-thead");
+  thead.innerHTML = `
+    <tr>
+      <th class="col-num">#</th>
+      <th class="col-id">รหัสนักศึกษา</th>
+      <th class="col-name">ชื่อ - สกุล</th>
+      <th>ส่งแล้ว</th>
+      <th>คะแนนรวม</th>
+      ${STAGE_LIST.map(s => `<th class="${s.isBoss ? "boss-col" : ""}" title="${s.code} (เต็ม ${s.max})">${s.short}</th>`).join("")}
+      <th>ลิงก์</th>
+    </tr>
+  `;
+
+  const filtered = COURSE_ROSTER.filter(r => {
+    const st = dashboardStudents[r.id];
+    if (q && !r.id.toLowerCase().includes(q) && !r.name.toLowerCase().includes(q)) return false;
+    if (statusFilter === "not_started") return (st.submittedCount || 0) === 0;
+    if (statusFilter === "has_review") {
+      return Object.values(st.stages || {}).some(x => x.reviewFlag && x.reviewFlag !== "OK");
+    }
+    if (statusFilter === "missing_stage" && stageFilter) {
+      return !(st.stages && st.stages[stageFilter]);
+    }
+    if (statusFilter === "done_stage" && stageFilter) {
+      return Boolean(st.stages && st.stages[stageFilter]);
+    }
+    return true;
+  });
+
+  const tbody = document.getElementById("matrix-tbody");
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${STAGE_LIST.length + 6}" style="padding: 24px; color: var(--muted);">ไม่พบรายชื่อนักศึกษาตามเงื่อนไขที่เลือก</td></tr>`;
+  } else {
+    tbody.innerHTML = filtered.map((r, idx) => {
+      const st = dashboardStudents[r.id];
+      const cells = STAGE_LIST.map(s => {
+        const sub = st.stages && st.stages[s.order];
+        if (!sub) return `<td><span class="cell-empty">—</span></td>`;
+        const isReview = sub.reviewFlag && sub.reviewFlag !== "OK";
+        return `<td><button class="cell-btn ${isReview ? "review" : ""}" onclick="openDetailModal('${escapeHtml(r.id)}', ${s.order})" title="คลิกเพื่อดูคำตอบ Lab & Reflection">${isReview ? "⚠️ " : ""}${sub.totalStageScore}</button></td>`;
+      }).join("");
+
+      return `
+        <tr>
+          <td class="col-num">${idx + 1}</td>
+          <td class="col-id">${escapeHtml(r.id)}</td>
+          <td class="col-name">${escapeHtml(r.name)}</td>
+          <td><strong>${st.submittedCount || 0}</strong>/19</td>
+          <td><strong style="color:var(--brand);">${Number(st.totalScore || 0).toLocaleString()}</strong></td>
+          ${cells}
+          <td><button class="btn btn-secondary btn-xs" onclick="copyStudentDirectLink('${escapeHtml(r.id)}')" title="คัดลอกลิงก์เข้าเรียนของ ${escapeHtml(r.id)}">🔗</button></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // Footer row: จำนวนผู้ส่งแต่ละ Week จาก 29 คน
+  const tfoot = document.getElementById("matrix-tfoot");
+  const colCounts = STAGE_LIST.map(s => {
+    let c = 0;
+    COURSE_ROSTER.forEach(r => {
+      const st = dashboardStudents[r.id];
+      if (st && st.stages && st.stages[s.order]) c++;
+    });
+    return `<td>${c}/29</td>`;
+  }).join("");
+
+  tfoot.innerHTML = `
+    <tr>
+      <td colspan="3" style="text-align:right; padding-right:12px;">สรุปจำนวนผู้ส่งรายสัปดาห์ (ทั้งห้อง 29 คน)</td>
+      <td colspan="2">อัตราการส่ง</td>
+      ${colCounts}
+      <td></td>
+    </tr>
+  `;
+}
+
+function renderQueue() {
+  const mode = document.getElementById("queue-filter").value;
+  const items = [];
+  COURSE_ROSTER.forEach(r => {
+    const st = dashboardStudents[r.id];
+    Object.values(st.stages || {}).forEach(sub => {
+      const isReview = sub.reviewFlag && sub.reviewFlag !== "OK";
+      if (mode === "review_only" && !isReview) return;
+      items.push({ studentId: r.id, studentName: r.name, sub });
+    });
+  });
+
+  items.sort((a, b) => String(b.sub.timestamp || "").localeCompare(String(a.sub.timestamp || "")));
+
+  const tbody = document.getElementById("queue-tbody");
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 24px; color: var(--muted);">${mode === "review_only" ? "✅ ไม่มีรายการที่ติดธง REVIEW ในขณะนี้" : "ยังไม่มีรายการส่งงาน"}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = items.map(it => {
+    const s = it.sub;
+    const isReview = s.reviewFlag && s.reviewFlag !== "OK";
+    return `
+      <tr>
+        <td><strong>${escapeHtml(it.studentId)}</strong><br><span style="font-size:12px; color:var(--muted);">${escapeHtml(it.studentName)}</span></td>
+        <td><strong>${escapeHtml(s.stageCode)}</strong></td>
+        <td>${s.quizScore}/${s.quizMax}</td>
+        <td>${s.labScore}/${s.labMax} (L${s.labLevel})</td>
+        <td>${s.refScore}/${s.refMax} (L${s.refLevel})</td>
+        <td><strong>${s.totalStageScore}/${s.maxStageScore}</strong><br><span class="flag-pill ${isReview ? "review" : "ok"}">${isReview ? "⚠️ REVIEW" : "✓ OK"}</span></td>
+        <td style="font-size:12px;">${escapeHtml(s.timestamp || "-")}</td>
+        <td><button class="btn btn-primary btn-xs" onclick="openDetailModal('${escapeHtml(it.studentId)}', ${s.stageOrder})">🔍 อ่านคำตอบ</button></td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function openDetailModal(sid, stageOrder) {
+  const st = dashboardStudents[sid];
+  const sub = st && st.stages && st.stages[stageOrder];
+  if (!sub) return;
+  const isReview = sub.reviewFlag && sub.reviewFlag !== "OK";
+  document.getElementById("modal-title").innerText = `📄 ${sub.stageCode} — ${st.studentId} ${st.studentName}`;
+  document.getElementById("modal-body").innerHTML = `
+    <div style="background:var(--surface-alt); padding:10px 12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+      <div><strong>คะแนนรวมด่านนี้:</strong> <span style="color:var(--brand); font-weight:700;">${sub.totalStageScore} / ${sub.maxStageScore}</span>
+        (Quiz ${sub.quizScore}/${sub.quizMax} + Lab ${sub.labScore}/${sub.labMax} L${sub.labLevel} + Ref ${sub.refScore}/${sub.refMax} L${sub.refLevel})
+      </div>
+      <div style="margin-top:4px; font-size:12.5px; color:var(--muted);">
+        สถานะตรวจคุณภาพ: <span class="flag-pill ${isReview ? "review" : "ok"}">${escapeHtml(sub.reviewFlag || "OK")}</span>
+        • ส่งเมื่อ: ${escapeHtml(sub.timestamp || "-")}
+      </div>
+      <div style="margin-top:4px; font-size:12.5px; color:var(--muted);">
+        คำสำคัญที่พบ: ${escapeHtml((sub.matchedKeywords || []).join(", ") || "-")}
+      </div>
+    </div>
+    <div style="font-weight:700; color:var(--brand);">🛠️ Practical Lab (Level ${sub.labLevel} • ${sub.labScore}/${sub.labMax})</div>
+    <div class="detail-pre">${escapeHtml(sub.labText || "-")}</div>
+    <div style="font-weight:700; color:var(--brand);">💭 Reflection (Level ${sub.refLevel} • ${sub.refScore}/${sub.refMax})</div>
+    <div class="detail-pre">${escapeHtml(sub.refText || "-")}</div>
+  `;
+  document.getElementById("detail-modal").style.display = "flex";
+}
+
+function closeDetailModal() {
+  document.getElementById("detail-modal").style.display = "none";
+}
+
+function csvCell(val) {
+  return `"${String(val == null ? "" : val).replace(/"/g, '""')}"`;
+}
+
+function downloadCSV(rows, filename) {
+  const csv = "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function exportMatrixCSV() {
+  const header = ["No", "StudentID", "StudentName", "SubmittedCount", "TotalScore", ...STAGE_LIST.map(s => s.code)];
+  const rows = COURSE_ROSTER.map((r, idx) => {
+    const st = dashboardStudents[r.id];
+    return [
+      idx + 1, r.id, r.name, st.submittedCount || 0, st.totalScore || 0,
+      ...STAGE_LIST.map(s => (st.stages && st.stages[s.order]) ? st.stages[s.order].totalStageScore : "")
+    ];
+  });
+  downloadCSV([header, ...rows], "csai4603_matrix_29x19.csv");
+  showBanner("📥 ส่งออกตารางคะแนน Matrix (29 คน × 19 ด่าน) เป็น CSV เรียบร้อยแล้ว");
+}
+
+function exportAllSubmissionsCSV() {
+  const header = ["StudentID", "StudentName", "StageOrder", "StageCode", "QuizScore", "LabScore", "LabLevel", "RefScore", "RefLevel", "TotalStageScore", "MaxStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText", "Timestamp"];
+  const rows = [];
+  COURSE_ROSTER.forEach(r => {
+    const st = dashboardStudents[r.id];
+    STAGE_LIST.forEach(s => {
+      const sub = st.stages && st.stages[s.order];
+      if (!sub) return;
+      rows.push([
+        r.id, r.name, sub.stageOrder, sub.stageCode, sub.quizScore,
+        sub.labScore, "Level " + sub.labLevel, sub.refScore, "Level " + sub.refLevel,
+        sub.totalStageScore, sub.maxStageScore, sub.reviewFlag || "OK",
+        (sub.matchedKeywords || []).join("; "), sub.labText || "", sub.refText || "", sub.timestamp || ""
+      ]);
+    });
+  });
+  if (rows.length === 0) {
+    showBanner("⚠️ ยังไม่มีรายการส่งงานสำหรับส่งออก CSV", true);
+    return;
+  }
+  downloadCSV([header, ...rows], "csai4603_all_submissions.csv");
+  showBanner(`📥 ส่งออกรายละเอียดการส่งงานทั้งหมด (${rows.length} รายการ) เรียบร้อยแล้ว`);
+}
+
+async function copyText(text, msg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showBanner(msg);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showBanner(msg);
+  }
+}
+
+function getStudentBaseUrl() {
+  const cur = window.location.href.split("?")[0];
+  return cur.replace(/teacher\.html$/i, "index.html");
+}
+
+function copyStudentGameLink() {
+  copyText(getStudentBaseUrl(), "🔗 คัดลอกลิงก์หน้าเกมสำหรับนักศึกษาเรียบร้อยแล้ว!");
+}
+
+function copyStudentDirectLink(sid) {
+  const r = COURSE_ROSTER.find(x => x.id === sid);
+  copyText(`${getStudentBaseUrl()}?sid=${encodeURIComponent(sid)}`, `🔗 คัดลอกลิงก์เข้าเรียนของ ${sid} ${r ? r.name : ""} เรียบร้อยแล้ว!`);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeDetailModal();
+});
+
+(function initTeacherApp() {
+  initEmptyDashboard();
+  const stageSel = document.getElementById("filter-stage");
+  STAGE_LIST.forEach(s => {
+    const opt = document.createElement("option");
+    opt.value = String(s.order);
+    opt.textContent = `${s.code} (เต็ม ${s.max})`;
+    stageSel.appendChild(opt);
+  });
+
+  try {
+    if (sessionStorage.getItem("csai4603_teacher_auth") === "1") {
+      openDashboardUI();
+      return;
+    }
+  } catch (e) {}
+  document.getElementById("pin-input").focus();
+})();
+</script>
+</body>
+</html>

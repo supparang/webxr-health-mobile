@@ -207,6 +207,96 @@ function doGet(e) {
       return jsonResponse({ status: "success", rosterProgress: progressMap });
     }
 
+    if (action === "loadDashboard") {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const pSheet = ss.getSheetByName("Players");
+      const sSheet = ss.getSheetByName("Submissions");
+
+      const students = {};
+      Object.keys(COURSE_ROSTER).forEach(function(sid) {
+        students[sid] = {
+          studentId: sid,
+          studentName: COURSE_ROSTER[sid],
+          unlockedStage: 1,
+          submittedCount: 0,
+          totalScore: 0,
+          lastStageCode: "",
+          updatedAt: "",
+          stages: {}
+        };
+      });
+
+      if (pSheet && pSheet.getLastRow() > 1) {
+        const pRows = pSheet.getDataRange().getValues();
+        for (let i = 1; i < pRows.length; i++) {
+          const sid = String(pRows[i][1] || "").trim();
+          if (!sid || !students[sid]) continue;
+          students[sid].unlockedStage = Math.max(students[sid].unlockedStage, Number(pRows[i][3] || 1));
+          students[sid].lastStageCode = String(pRows[i][6] || "");
+          if (pRows[i][0]) students[sid].updatedAt = new Date(pRows[i][0]).toLocaleString("th-TH");
+        }
+      }
+
+      if (sSheet && sSheet.getLastRow() > 1) {
+        const sRows = sSheet.getDataRange().getValues();
+        for (let i = 1; i < sRows.length; i++) {
+          const sid = String(sRows[i][1] || "").trim();
+          if (!sid || !students[sid]) continue;
+          const stageCode = String(sRows[i][3] || "");
+          const stageOrder = STAGE_ORDER_MAP[stageCode];
+          if (!stageOrder) continue;
+          const isBoss = stageCode.indexOf("BOSS") === 0;
+          const labLevel = Number(String(sRows[i][6] || "1").replace(/[^0-9]/g, "")) || 1;
+          const refLevel = Number(String(sRows[i][8] || "1").replace(/[^0-9]/g, "")) || 1;
+          const kwStr = String(sRows[i][11] || "");
+          const tsText = sRows[i][0] ? new Date(sRows[i][0]).toLocaleString("th-TH") : "";
+          students[sid].stages[stageOrder] = {
+            stageOrder: stageOrder,
+            stageCode: stageCode,
+            quizScore: Number(sRows[i][4] || 0),
+            quizMax: isBoss ? 250 : 100,
+            labScore: Number(sRows[i][5] || 0),
+            labMax: isBoss ? 150 : 60,
+            labLevel: labLevel,
+            refScore: Number(sRows[i][7] || 0),
+            refMax: isBoss ? 100 : 40,
+            refLevel: refLevel,
+            totalStageScore: Number(sRows[i][9] || 0),
+            maxStageScore: isBoss ? 500 : 200,
+            reviewFlag: String(sRows[i][10] || "OK"),
+            matchedKeywords: kwStr ? kwStr.split(",").map(function(x) { return x.trim(); }).filter(Boolean) : [],
+            labText: String(sRows[i][12] || ""),
+            refText: String(sRows[i][13] || ""),
+            timestamp: tsText
+          };
+          students[sid].lastStageCode = stageCode;
+          if (tsText) students[sid].updatedAt = tsText;
+        }
+      }
+
+      // คำนวณยอดรวมและจำนวนด่านที่ส่งจริงจาก stages ให้แม่นยำ
+      Object.keys(students).forEach(function(sid) {
+        const stObj = students[sid];
+        const stageKeys = Object.keys(stObj.stages);
+        let sum = 0;
+        let maxClearedOrder = 0;
+        stageKeys.forEach(function(k) {
+          sum += Number(stObj.stages[k].totalStageScore || 0);
+          maxClearedOrder = Math.max(maxClearedOrder, Number(k));
+        });
+        stObj.submittedCount = stageKeys.length;
+        stObj.totalScore = sum;
+        stObj.unlockedStage = Math.max(stObj.unlockedStage, Math.min(20, maxClearedOrder + 1));
+      });
+
+      return jsonResponse({
+        status: "success",
+        generatedAt: new Date().toLocaleString("th-TH"),
+        stages: STAGE_CODES,
+        students: students
+      });
+    }
+
     if (action === "loadPlayer") {
       const studentId = String(params.studentId || params.playerName || "").trim();
       if (!studentId) {
@@ -352,6 +442,9 @@ function doPost(e) {
       pSheet.appendRow(summaryRow);
     }
 
+    // อัปเดตตาราง Matrix (29 คน × 19 ด่าน) อัตโนมัติทันทีที่ส่งงาน
+    upsertMatrixSheetRow(ss, studentId, officialName, STAGE_ORDER_MAP[stageCode], totalStageScore);
+
     return jsonResponse({
       status: "success",
       studentId: studentId,
@@ -366,6 +459,13 @@ function doPost(e) {
   }
 }
 
+const STAGE_CODES = [
+  "WEEK 1", "WEEK 2", "WEEK 3", "WEEK 4", "BOSS 1",
+  "WEEK 5", "WEEK 6", "WEEK 7", "WEEK 8", "BOSS 2",
+  "WEEK 9", "WEEK 10", "WEEK 11", "WEEK 12", "BOSS 3",
+  "WEEK 13", "WEEK 14", "WEEK 15", "BOSS 4"
+];
+
 const PLAYERS_HEADERS = [
   "UpdatedAt", "StudentID", "StudentName", "UnlockedStage", "SubmittedCount", "TotalScore", "LastStageCode"
 ];
@@ -376,14 +476,65 @@ const SUBMISSIONS_HEADERS = [
   "TotalStageScore", "ReviewFlag", "MatchedKeywords", "LabText", "ReflectionText"
 ];
 
+const MATRIX_HEADERS = ["StudentID", "StudentName", "SubmittedCount", "TotalScore"].concat(STAGE_CODES);
+
+function upsertMatrixSheetRow(ss, studentId, officialName, stageOrder, stageScore) {
+  const mSheet = ss.getSheetByName("Matrix") || ss.insertSheet("Matrix");
+  if (mSheet.getLastRow() === 0) {
+    mSheet.appendRow(MATRIX_HEADERS);
+    mSheet.setFrozenRows(1);
+    mSheet.getRange(1, 1, 1, MATRIX_HEADERS.length).setFontWeight("bold");
+  }
+
+  const mRows = mSheet.getDataRange().getValues();
+  let rowIdx = -1;
+  let rowData = null;
+  for (let i = 1; i < mRows.length; i++) {
+    if (String(mRows[i][0] || "").trim() === studentId) {
+      rowIdx = i + 1;
+      rowData = mRows[i].slice();
+      break;
+    }
+  }
+
+  if (!rowData) {
+    rowData = [studentId, officialName, 0, 0];
+    for (let k = 0; k < STAGE_CODES.length; k++) rowData.push("");
+  } else {
+    while (rowData.length < MATRIX_HEADERS.length) rowData.push("");
+    rowData[1] = officialName;
+  }
+
+  // คอลัมน์ด่านเริ่มที่ index 4 (stageOrder 1 -> index 4)
+  rowData[3 + stageOrder] = Number(stageScore || 0);
+
+  let count = 0;
+  let sum = 0;
+  for (let j = 4; j < MATRIX_HEADERS.length; j++) {
+    if (rowData[j] !== "" && rowData[j] !== null && rowData[j] !== undefined && !isNaN(Number(rowData[j]))) {
+      count++;
+      sum += Number(rowData[j]);
+    }
+  }
+  rowData[2] = count;
+  rowData[3] = sum;
+
+  if (rowIdx > 0) {
+    mSheet.getRange(rowIdx, 1, 1, MATRIX_HEADERS.length).setValues([rowData]);
+  } else {
+    mSheet.appendRow(rowData);
+  }
+}
+
 // ============================================================================
-// ฟังก์ชันสำหรับอาจารย์กด Run ครั้งเดียวใน Apps Script เพื่อสร้างหัวตารางและรายชื่อ 29 คนทันที
+// ฟังก์ชันสำหรับอาจารย์กด Run ครั้งเดียวใน Apps Script เพื่อสร้างทั้ง 3 แท็บ (Players, Submissions, Matrix)
 // วิธีใช้: เลือกฟังก์ชัน "setupSheets" ที่แถบด้านบนของ Apps Script แล้วกด ▶ Run (เรียกใช้)
 // ============================================================================
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const pSheet = ss.getSheetByName("Players") || ss.insertSheet("Players");
   const sSheet = ss.getSheetByName("Submissions") || ss.insertSheet("Submissions");
+  const mSheet = ss.getSheetByName("Matrix") || ss.insertSheet("Matrix");
 
   if (pSheet.getLastRow() === 0) {
     pSheet.appendRow(PLAYERS_HEADERS);
@@ -395,23 +546,77 @@ function setupSheets() {
     sSheet.setFrozenRows(1);
     sSheet.getRange(1, 1, 1, SUBMISSIONS_HEADERS.length).setFontWeight("bold");
   }
+  if (mSheet.getLastRow() === 0) {
+    mSheet.appendRow(MATRIX_HEADERS);
+    mSheet.setFrozenRows(1);
+    mSheet.getRange(1, 1, 1, MATRIX_HEADERS.length).setFontWeight("bold");
+  }
 
-  // เติมรายชื่อนักศึกษาทั้ง 29 คนลงในชีต Players (ข้ามคนที่มีอยู่แล้ว ไม่เขียนทับคะแนนเดิม)
-  const existingIds = {};
+  // รวบรวมคะแนนเดิมจากชีต Submissions (ถ้ามีอยู่แล้ว) เพื่อเติมลง Matrix ย้อนหลังให้ครบ
+  const latestScoresBySid = {};
+  if (sSheet.getLastRow() > 1) {
+    const sRows = sSheet.getDataRange().getValues();
+    for (let i = 1; i < sRows.length; i++) {
+      const sid = String(sRows[i][1] || "").trim();
+      const stageCode = String(sRows[i][3] || "").trim();
+      const order = STAGE_ORDER_MAP[stageCode];
+      if (!sid || !COURSE_ROSTER[sid] || !order) continue;
+      latestScoresBySid[sid] = latestScoresBySid[sid] || {};
+      latestScoresBySid[sid][order] = Number(sRows[i][9] || 0);
+    }
+  }
+
+  // เติมรายชื่อนักศึกษาทั้ง 29 คนลงในชีต Players
+  const existingPlayerIds = {};
   const pRows = pSheet.getDataRange().getValues();
   for (let i = 1; i < pRows.length; i++) {
     const sid = String(pRows[i][1] || "").trim();
-    if (sid) existingIds[sid] = true;
+    if (sid) existingPlayerIds[sid] = true;
   }
 
-  let addedCount = 0;
+  let addedPlayers = 0;
   Object.keys(COURSE_ROSTER).forEach(function(sid) {
-    if (!existingIds[sid]) {
+    if (!existingPlayerIds[sid]) {
       pSheet.appendRow(["", sid, COURSE_ROSTER[sid], 1, 0, 0, ""]);
-      addedCount++;
+      addedPlayers++;
     }
   });
 
-  Logger.log("setupSheets เสร็จสมบูรณ์! สร้างหัวตาราง Players/Submissions และเพิ่มรายชื่อนักศึกษาใหม่ " + addedCount + " คน");
+  // เติมรายชื่อนักศึกษาทั้ง 29 คนและอัปเดตคะแนนลงในชีต Matrix
+  const existingMatrixRowById = {};
+  const mRows = mSheet.getDataRange().getValues();
+  for (let i = 1; i < mRows.length; i++) {
+    const sid = String(mRows[i][0] || "").trim();
+    if (sid) existingMatrixRowById[sid] = i + 1;
+  }
+
+  let addedMatrix = 0;
+  Object.keys(COURSE_ROSTER).forEach(function(sid) {
+    const stageMap = latestScoresBySid[sid] || {};
+    const rowData = [sid, COURSE_ROSTER[sid], 0, 0];
+    let count = 0;
+    let sum = 0;
+    for (let order = 1; order <= STAGE_CODES.length; order++) {
+      if (stageMap[order] !== undefined) {
+        rowData.push(stageMap[order]);
+        count++;
+        sum += stageMap[order];
+      } else {
+        rowData.push("");
+      }
+    }
+    rowData[2] = count;
+    rowData[3] = sum;
+
+    if (existingMatrixRowById[sid]) {
+      mSheet.getRange(existingMatrixRowById[sid], 1, 1, MATRIX_HEADERS.length).setValues([rowData]);
+    } else {
+      mSheet.appendRow(rowData);
+      addedMatrix++;
+    }
+  });
+
+  Logger.log("setupSheets เสร็จสมบูรณ์! Players เพิ่ม " + addedPlayers + " คน, Matrix เพิ่ม " + addedMatrix + " คน (รองรับครบ 29 คน × 19 ด่าน)");
 }
+
 
