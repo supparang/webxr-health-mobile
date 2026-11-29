@@ -284,7 +284,7 @@ test('HTML pages, inline scripts, asset links, redirects, and manifest pass stat
   assert.equal(manifest.quizPolicy.drawPerAttempt, 5);
   assert.equal(manifest.quizPolicy.passScore, 4);
 
-  for (const page of ['learning-lab.html', 'index.html']) {
+  for (const page of ['learning-lab.html', 'index.html', 'teacher.html']) {
     const html = fs.readFileSync(path.join(dir, page), 'utf8');
     assert.equal(html.includes('CSABILegacy'), false, `Found CSABILegacy typo in ${page}`);
     if (page === 'learning-lab.html' || html.includes('legacy-bridge.js')) {
@@ -299,6 +299,13 @@ test('HTML pages, inline scripts, asset links, redirects, and manifest pass stat
     for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
       new vm.Script(m[1], { filename: page + ' (inline)' });
     }
+  }
+
+  const gsPath = path.join(dir, 'apps-script', 'CSAI2401_CloudAuthSync.gs');
+  const gsCode = fs.readFileSync(gsPath, 'utf8');
+  new vm.Script(gsCode, { filename: 'CSAI2401_CloudAuthSync.gs' });
+  for (const token of ['Class_Matrix', 'teacher_login', 'teacher_dashboard', 'teacher_reset_pin', 'teacher_rebuild_matrix', 'TEACHER_PASSCODE']) {
+    assert.ok(gsCode.includes(token), `CSAI2401_CloudAuthSync.gs missing ${token}`);
   }
 
   for (let n = 6; n <= 15; n++) {

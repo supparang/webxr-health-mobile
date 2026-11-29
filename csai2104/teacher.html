@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CSAI2401 — Teacher Grading Dashboard</title>
+<style>
+:root{
+  --bg:#07111f;--panel:rgba(13,27,45,.96);--panel2:#10243a;--line:#284664;
+  --text:#eef7ff;--muted:#9fb4cb;--accent:#70a5ff;
+  --ok:#42d392;--okbg:#0d2b23;--warn:#ffd166;--warnbg:#2d2412;
+  --bad:#ff7b7b;--badbg:#30171c;--boss:#c084fc;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{
+  margin:0;color:var(--text);min-height:100vh;
+  background:radial-gradient(circle at top right,#143152 0%,var(--bg) 52%,#050c17 100%);
+  font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;line-height:1.5;
+}
+a{color:var(--warn)}
+.shell{max-width:1360px;margin:auto;padding:14px 14px 48px}
+.top,.toolbar,.actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand h1{font-size:clamp(22px,4vw,34px);margin:2px 0}
+.muted{color:var(--muted);font-size:14px}
+.small{font-size:12px;color:var(--muted)}
+.panel,.card,.kpi{border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.panel{padding:16px;margin-top:12px}
+.card{padding:14px;background:var(--panel2);margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.kpi{padding:13px 15px;background:#0b1a2d}
+.kpi b{display:block;font-size:26px;margin-top:4px;color:var(--text)}
+.loginWrap{max-width:440px;margin:10px auto;padding:8px 4px}
+button{
+  border:0;border-radius:11px;padding:9px 13px;font-weight:800;font-size:13.5px;
+  background:var(--accent);color:#06101d;cursor:pointer;
+}
+button.secondary{background:#17283e;color:var(--text);border:1px solid var(--line)}
+button.good{background:var(--ok);color:#041a12}
+button.warnBtn{background:var(--warn);color:#1f1604}
+button.danger{background:#521c24;color:#ffd1d6;border:1px solid var(--bad)}
+button:disabled{opacity:.42;cursor:not-allowed}
+input,select{
+  width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+  background:#07111f;color:var(--text);font:inherit;font-size:14.5px;margin-top:6px;
+}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px #70a5ff33}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.tabBtn{
+  padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:#0d1f35;
+  color:var(--text);font-weight:800;cursor:pointer;text-align:center;
+}
+.tabBtn.active{border-color:var(--warn);background:#251f10;color:#fff7d6}
+.badge{
+  display:inline-block;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:800;
+  border:1px solid var(--line);color:var(--muted);background:#081523;
+}
+.badge.ok{border-color:var(--ok);color:#a7f3d0;background:var(--okbg)}
+.badge.warn{border-color:var(--warn);color:#ffe599;background:var(--warnbg)}
+.badge.bad{border-color:var(--bad);color:#ffc7cc;background:var(--badbg)}
+.feedback{padding:12px;border-radius:12px;margin-top:10px;background:#17233a;border:1px solid var(--line)}
+.feedback.ok{background:var(--okbg);border-color:var(--ok);color:#bdf6dc}
+.feedback.bad{background:var(--badbg);border-color:var(--bad);color:#ffd1d6}
+.feedback.warn{background:var(--warnbg);border-color:var(--warn);color:#ffeab0}
+.tableWrap{overflow:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px;max-height:70vh}
+table{border-collapse:collapse;width:100%;min-width:1180px;font-size:12.5px}
+th,td{border-bottom:1px solid #1d354f;border-right:1px solid #162b42;padding:7px 8px;text-align:center;white-space:nowrap}
+th{background:#0b1a2d;color:#cfe2f5;position:sticky;top:0;z-index:2;font-weight:800}
+td.stickyCol,th.stickyCol{position:sticky;left:0;z-index:3;background:#0a1829;text-align:left;min-width:210px}
+th.stickyCol{z-index:4;background:#0b1a2d}
+.cellBtn{
+  width:100%;padding:5px 6px;border-radius:8px;font-size:11.5px;font-weight:800;
+  border:1px solid transparent;cursor:pointer;background:#0d1c2e;color:var(--muted);
+}
+.cellBtn.done{background:var(--okbg);border-color:var(--ok);color:#a7f3d0}
+.cellBtn.prog{background:var(--warnbg);border-color:var(--warn);color:#ffe599}
+.cellBtn:hover{border-color:var(--accent)}
+.filterBar{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;align-items:end}
+.workGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.artItem{margin-top:8px;padding:10px;border-radius:10px;background:#081523;border:1px solid var(--line)}
+.artItem b{display:block;font-size:13px;color:#bfe0ff;margin-bottom:4px}
+.artItem p{margin:0;white-space:pre-wrap;font-size:13.5px}
+.uncBox{margin-top:8px;padding:10px;border-radius:10px;background:#2a2010;border:1px solid var(--warn);color:#ffefc2}
+dialog{
+  width:min(780px,95vw);max-height:90vh;overflow:auto;border:1px solid var(--line);
+  border-radius:16px;background:#0b192b;color:var(--text);padding:18px;
+}
+dialog::backdrop{background:rgba(0,0,0,.74)}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,1fr)}.filterBar,.tabs,.workGrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div class="brand">
+      <div class="muted">CSAI2401 · วิศวกรรมซอฟต์แวร์ทางปัญญาประดิษฐ์ (ระบบตรวจงานผู้สอน)</div>
+      <h1>Teacher Grading Dashboard</h1>
+    </div>
+    <div class="toolbar" id="teacherToolbar" hidden>
+      <span class="small" id="lastRefreshText"></span>
+      <button class="secondary" id="refreshBtn">🔄 รีเฟรช</button>
+      <button class="secondary" id="rebuildMatrixBtn">📊 อัปเดต Class_Matrix</button>
+      <button class="secondary" id="exportCsvBtn">⬇ Export CSV ตัดคะแนน</button>
+      <button class="secondary" id="logoutBtn">🚪 ออกจากระบบ</button>
+    </div>
+  </header>
+
+  <section class="panel" id="loginPanel">
+    <form class="loginWrap" id="teacherLoginForm">
+      <div class="toolbar">
+        <span class="small"><b>CSAI2401 · INSTRUCTOR ACCESS</b></span>
+        <span class="badge ok">Google Sheets Protected</span>
+      </div>
+      <h2 style="margin:6px 0 8px">🔐 เข้าสู่ระบบผู้สอน</h2>
+      <p class="muted" style="margin:0 0 12px">กรอกรหัสผ่านอาจารย์ที่ตั้งไว้ใน Apps Script (<code>TEACHER_PASSCODE</code>) เพื่อดูความคืบหน้าทั้ง 24 คน × 15 สัปดาห์ ตรวจชิ้นงาน และรีเซ็ต PIN</p>
+      <label class="small" style="display:block"><b>รหัสผ่านผู้สอน (Teacher Passcode)</b>
+        <input id="passcodeInput" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่านอาจารย์">
+      </label>
+      <button type="submit" id="loginSubmitBtn" class="good" style="width:100%;margin-top:14px;padding:12px;font-size:15px">เข้าสู่ Teacher Dashboard</button>
+      <div id="loginMsg"></div>
+    </form>
+  </section>
+
+  <div id="dashboardRoot" hidden>
+    <div class="kpis" id="kpiBar"></div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tabBtn active" data-view="matrix">1. ตาราง Matrix (24 คน × 15 สัปดาห์)</button>
+      <button type="button" class="tabBtn" data-view="weekly">2. ตรวจงานรายสัปดาห์ (Quiz · Artifact · Reflection)</button>
+      <button type="button" class="tabBtn" data-view="exits">3. Exit Tickets สะท้อนคิดล่าสุด</button>
+    </div>
+
+    <section class="panel" id="viewPanel"></section>
+  </div>
+</main>
+
+<dialog id="detailDlg">
+  <div id="detailBody"></div>
+  <div class="actions" style="margin-top:14px;justify-content:flex-end">
+    <button type="button" class="secondary" id="closeDetailBtn">ปิดหน้าต่าง</button>
+  </div>
+</dialog>
+
+<script src="./cloud-config.js"></script>
+<script src="./curriculum.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const TOKEN_KEY = 'csai2401_teacher_token_v1';
+  let dashData = null;
+  let activeView = 'matrix';
+  let searchQuery = '';
+  let statusFilter = 'all';
+  let selectedWeek = 1;
+  let exitWeekFilter = 'all';
+
+  function getApiUrl() {
+    const cfg = window.CSAI2401_CLOUD_CONFIG || {};
+    return String(cfg.apiUrl || '').trim();
+  }
+
+  function getToken() {
+    try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; }
+  }
+
+  function setToken(tok) {
+    try {
+      if (tok) sessionStorage.setItem(TOKEN_KEY, tok);
+      else sessionStorage.removeItem(TOKEN_KEY);
+    } catch (_) {}
+  }
+
+  async function apiPost(payload) {
+    const url = getApiUrl();
+    if (!url) throw new Error('ยังไม่ได้ตั้งค่า apiUrl ใน csai2104/cloud-config.js');
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return await resp.json();
+  }
+
+  function formatTime(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+    } catch (_) {
+      return String(iso);
+    }
+  }
+
+  function loginError(reason) {
+    const map = {
+      'teacher-passcode-not-configured': 'ยังไม่ได้ตั้งค่ารหัสผ่านผู้สอนใน Apps Script — ไปที่ Project Settings → Script Properties แล้วเพิ่ม TEACHER_PASSCODE (อย่างน้อย 6 ตัวอักษร)',
+      'wrong-teacher-passcode': 'รหัสผ่านผู้สอนไม่ถูกต้อง',
+      'passcode-required': 'กรุณากรอกรหัสผ่านผู้สอน',
+      'unknown-action': 'Google Apps Script บนเซิร์ฟเวอร์ยังเป็นเวอร์ชันเก่า (v1.0.0) — กรุณาอัปเดตโค้ด CSAI2401_CloudAuthSync.gs เป็น v1.1.0 แล้ว Deploy → Manage deployments → Edit → New version',
+    };
+    return map[reason] || ('เข้าสู่ระบบไม่สำเร็จ (' + reason + ')');
+  }
+
+  async function loadDashboard() {
+    const token = getToken();
+    if (!token) {
+      showLogin();
+      return;
+    }
+    $('loginPanel').hidden = true;
+    $('dashboardRoot').hidden = false;
+    $('teacherToolbar').hidden = false;
+    $('viewPanel').innerHTML = '<div class="muted">กำลังโหลดข้อมูลนักศึกษาจาก Google Sheets…</div>';
+
+    try {
+      const res = await apiPost({ action: 'teacher_dashboard', token });
+      if (!res || !res.ok) {
+        if (res && res.reason === 'teacher-unauthorized') {
+          setToken('');
+          showLogin('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+          return;
+        }
+        $('viewPanel').innerHTML = '<div class="feedback bad">โหลดข้อมูลไม่สำเร็จ: ' + esc(loginError(res && res.reason)) + '</div>';
+        return;
+      }
+      dashData = res;
+      $('lastRefreshText').textContent = 'อัปเดตล่าสุด: ' + formatTime(res.generatedAt);
+      renderKpis();
+      renderView();
+    } catch (err) {
+      $('viewPanel').innerHTML = '<div class="feedback bad">เชื่อมต่อ Google Sheets ไม่ได้: ' + esc(String(err)) + '</div>';
+    }
+  }
+
+  function showLogin(msg) {
+    $('loginPanel').hidden = false;
+    $('dashboardRoot').hidden = true;
+    $('teacherToolbar').hidden = true;
+    $('loginSubmitBtn').disabled = false;
+    if (msg) $('loginMsg').innerHTML = '<div class="feedback warn">' + esc(msg) + '</div>';
+  }
+
+  function renderKpis() {
+    const students = (dashData && dashData.students) || [];
+    const total = students.length;
+    const activeCount = students.filter((s) => s.completedParts > 0 || s.lastLoginAt).length;
+    const avgWeeks = total ? (students.reduce((a, s) => a + s.completedWeeks, 0) / total).toFixed(1) : '0.0';
+    const avgParts = total ? (students.reduce((a, s) => a + s.completedParts, 0) / total).toFixed(1) : '0.0';
+    const w1Done = students.filter((s) => s.weeks && s.weeks[selectedWeek] && s.weeks[selectedWeek].status === 'completed').length;
+
+    $('kpiBar').innerHTML =
+      '<div class="kpi"><span class="small">นักศึกษาใน Roster</span><b>' + total + ' คน</b></div>' +
+      '<div class="kpi"><span class="small">เข้าเรียนแล้ว</span><b>' + activeCount + '/' + total + ' คน</b></div>' +
+      '<div class="kpi"><span class="small">เฉลี่ยความคืบหน้า</span><b>' + avgWeeks + '/15 สัปดาห์</b><span class="small">(' + avgParts + '/45 ส่วน)</span></div>' +
+      '<div class="kpi"><span class="small">ผ่านครบ 3 ส่วนใน W' + selectedWeek + '</span><b>' + w1Done + '/' + total + ' คน</b></div>';
+  }
+
+  function renderView() {
+    document.querySelectorAll('.tabBtn').forEach((b) => b.classList.toggle('active', b.dataset.view === activeView));
+    if (!dashData) return;
+    if (activeView === 'matrix') renderMatrixView();
+    else if (activeView === 'weekly') renderWeeklyView();
+    else renderExitsView();
+  }
+
+  function cellLabel(rec) {
+    if (!rec || rec.status === 'not-started') return '—';
+    if (rec.status === 'completed') return '✓ Q·L·R';
+    return (rec.partsDone.quiz ? 'Q✓' : 'Q·') + ' ' +
+      (rec.partsDone.lab ? 'L✓' : 'L·') + ' ' +
+      (rec.partsDone.reflection ? 'R✓' : 'R·');
+  }
+
+  function renderMatrixView() {
+    const weekHeaders = [];
+    for (let n = 1; n <= 15; n++) weekHeaders.push('<th>W' + n + ([5, 10, 15].includes(n) ? ' ★' : '') + '</th>');
+
+    $('viewPanel').innerHTML =
+      '<div class="filterBar">' +
+        '<label class="small">ค้นหารหัสหรือชื่อนักศึกษา<input id="searchBox" type="text" value="' + esc(searchQuery) + '" placeholder="พิมพ์รหัสนักศึกษา หรือชื่อ…"></label>' +
+        '<label class="small">กรองสถานะ<select id="statusSelect">' +
+          '<option value="all"' + (statusFilter === 'all' ? ' selected' : '') + '>ทั้งหมด (' + dashData.students.length + ' คน)</option>' +
+          '<option value="active"' + (statusFilter === 'active' ? ' selected' : '') + '>เริ่มเรียนแล้ว</option>' +
+          '<option value="not-started"' + (statusFilter === 'not-started' ? ' selected' : '') + '>ยังไม่เริ่ม</option>' +
+        '</select></label>' +
+        '<div class="small">💡 คลิกช่อง <b>W1–W15</b> ของแต่ละคนเพื่อตรวจ Quiz, Artifact และ Reflection</div>' +
+      '</div>' +
+      '<div class="tableWrap"><table><thead><tr>' +
+        '<th class="stickyCol">นักศึกษา</th><th>สรุป</th>' + weekHeaders.join('') + '<th>จัดการ PIN</th>' +
+      '</tr></thead><tbody id="matrixTbody"></tbody></table></div>';
+
+    function renderMatrixRows() {
+      const students = (dashData.students || []).filter((s) => {
+        const q = searchQuery.toLowerCase();
+        const matchQ = !q || s.studentId.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+        const matchSt =
+          statusFilter === 'all' ||
+          (statusFilter === 'active' && s.completedParts > 0) ||
+          (statusFilter === 'not-started' && s.completedParts === 0);
+        return matchQ && matchSt;
+      });
+
+      const tbody = $('matrixTbody');
+      tbody.innerHTML = students.map((s) => {
+        const cells = [];
+        for (let n = 1; n <= 15; n++) {
+          const rec = s.weeks[n];
+          const cls = rec && rec.status === 'completed' ? 'done' : rec && rec.status === 'in-progress' ? 'prog' : '';
+          cells.push(
+            '<td><button type="button" class="cellBtn ' + cls + '" data-sid="' + esc(s.studentId) + '" data-w="' + n + '">' +
+              esc(cellLabel(rec)) +
+            '</button></td>'
+          );
+        }
+        return (
+          '<tr>' +
+            '<td class="stickyCol"><b>' + esc(s.studentId) + '</b><div class="small">' + esc(s.name) + '</div></td>' +
+            '<td><b>' + s.completedWeeks + '/15</b><div class="small">' + s.completedParts + '/45</div></td>' +
+            cells.join('') +
+            '<td><button type="button" class="secondary resetPinBtn" data-sid="' + esc(s.studentId) + '" data-name="' + esc(s.name) + '"' + (s.hasPin ? '' : ' disabled') + ' style="padding:5px 8px;font-size:11.5px">' + (s.hasPin ? '🔑 รีเซ็ต PIN' : 'ยังไม่ตั้ง PIN') + '</button></td>' +
+          '</tr>'
+        );
+      }).join('') || '<tr><td colspan="18" class="muted">ไม่พบรายชื่อที่ตรงเงื่อนไข</td></tr>';
+
+      tbody.querySelectorAll('.cellBtn').forEach((btn) => {
+        btn.onclick = () => openStudentWeekDetail(btn.dataset.sid, Number(btn.dataset.w));
+      });
+      tbody.querySelectorAll('.resetPinBtn').forEach((btn) => {
+        btn.onclick = async () => {
+          const sid = btn.dataset.sid;
+          const name = btn.dataset.name;
+          if (!confirm('ยืนยันรีเซ็ต PIN ของ ' + sid + ' (' + name + ') เพื่อให้นักศึกษาตั้ง PIN ใหม่?')) return;
+          btn.disabled = true;
+          try {
+            const res = await apiPost({ action: 'teacher_reset_pin', token: getToken(), studentId: sid });
+            if (res && res.ok) {
+              alert('รีเซ็ต PIN ของ ' + sid + ' เรียบร้อยแล้ว นักศึกษาสามารถตั้ง PIN ใหม่ในการเข้าสู่ระบบครั้งถัดไป');
+              loadDashboard();
+            } else {
+              alert('รีเซ็ตไม่สำเร็จ: ' + ((res && res.reason) || 'error'));
+              btn.disabled = false;
+            }
+          } catch (err) {
+            alert('เชื่อมต่อไม่สำเร็จ: ' + String(err));
+            btn.disabled = false;
+          }
+        };
+      });
+    }
+
+    $('searchBox').oninput = (e) => { searchQuery = e.target.value; renderMatrixRows(); };
+    $('statusSelect').onchange = (e) => { statusFilter = e.target.value; renderMatrixRows(); };
+    renderMatrixRows();
+  }
+
+  function renderWeekWorkHtml(student, weekNum, rec) {
+    const cWeek = window.CSAICurriculum && CSAICurriculum.byWeek[weekNum];
+    const qById = cWeek && cWeek.quiz ? Object.fromEntries(cWeek.quiz.questions.map((q) => [q.id, q])) : {};
+    const fields = (cWeek && cWeek.fields) || [];
+
+    const quiz = rec && rec.quiz;
+    const lab = rec && rec.lab;
+    const refl = rec && rec.reflection;
+
+    let quizHtml = '<div class="small">ยังไม่ส่ง Quiz</div>';
+    if (quiz) {
+      const detList = Array.isArray(quiz.details)
+        ? '<ul style="margin:6px 0 0;padding-left:18px;font-size:13px">' +
+            quiz.details.map((d) => {
+              const qObj = qById[d.id];
+              return '<li>' + (d.correct ? '✅' : '❌') + ' <code>' + esc(d.id) + '</code> ' + esc(qObj ? qObj.prompt : '') + '</li>';
+            }).join('') +
+          '</ul>'
+        : '';
+      quizHtml =
+        '<div><span class="badge ' + (quiz.completed ? 'ok' : 'bad') + '">คะแนน ' + quiz.score + '/' + quiz.total + ' (รอบที่ ' + (quiz.attemptNo || 1) + ')</span></div>' +
+        detList;
+    }
+
+    let labHtml = '<div class="small">ยังไม่ส่ง Lab / Artifact</div>';
+    if (lab) {
+      const artObj = lab.artifactData && typeof lab.artifactData === 'object' ? lab.artifactData : {};
+      const artBlocks = fields.length
+        ? fields.map((f) =>
+            '<div class="artItem"><b>' + esc(f.label) + '</b><p>' + esc(artObj[f.id] || '— ยังไม่ได้กรอก —') + '</p></div>'
+          ).join('')
+        : Object.keys(artObj).map((k) =>
+            '<div class="artItem"><b>' + esc(k) + '</b><p>' + esc(artObj[k]) + '</p></div>'
+          ).join('');
+      labHtml =
+        '<div class="actions" style="justify-content:flex-start">' +
+          '<span class="badge ' + (lab.scenarioPassed ? 'ok' : 'warn') + '">Scenario: ' + (lab.score != null ? lab.score + '/' + (lab.maxScore || 6) : 'ยังไม่ทำ') + '</span>' +
+          '<span class="badge ' + (lab.completed ? 'ok' : 'warn') + '">' + (lab.completed ? 'Lab ครบสมบูรณ์ ✓' : 'Lab ยังไม่ครบ') + '</span>' +
+        '</div>' +
+        artBlocks;
+    }
+
+    let reflHtml = '<div class="small">ยังไม่ส่ง Reflection 3 ประโยค</div>';
+    if (refl && refl.completed) {
+      reflHtml =
+        '<div><span class="badge ok">ความมั่นใจ ' + esc(refl.confidence) + '/5</span> <span class="small">' + esc(formatTime(refl.updatedAt || refl.completedAt)) + '</span></div>' +
+        '<div class="artItem"><b>1. สิ่งที่ทำได้แล้ว</b><p>' + esc(refl.achieved) + '</p></div>' +
+        '<div class="artItem"><b>2. หลักฐานที่ใช้ยืนยัน</b><p>' + esc(refl.evidence) + '</p></div>' +
+        '<div class="uncBox"><b>3. ประเด็นที่ยังไม่มั่นใจ / ข้อจำกัด</b><div style="white-space:pre-wrap;margin-top:4px">' + esc(refl.uncertainty) + '</div></div>';
+    }
+
+    return (
+      '<div class="card"><b>1. Quiz (สุ่ม 5/10 · ผ่าน ≥ 4/5)</b><div style="margin-top:6px">' + quizHtml + '</div></div>' +
+      '<div class="card"><b>2. Lab &amp; Artifact Canvas (' + esc((cWeek && cWeek.artifact) || '') + ')</b><div style="margin-top:6px">' + labHtml + '</div></div>' +
+      '<div class="card"><b>3. Reflection (Exit Ticket 3 ประโยค)</b><div style="margin-top:6px">' + reflHtml + '</div></div>'
+    );
+  }
+
+  function openStudentWeekDetail(studentId, weekNum) {
+    const student = (dashData.students || []).find((s) => s.studentId === studentId);
+    if (!student) return;
+    const rec = student.weeks[weekNum];
+    const cWeek = window.CSAICurriculum && CSAICurriculum.byWeek[weekNum];
+    $('detailBody').innerHTML =
+      '<div class="toolbar">' +
+        '<div><div class="small"><b>W' + weekNum + ' · ' + esc((cWeek && cWeek.title) || '') + '</b></div>' +
+        '<h2 style="margin:4px 0">' + esc(student.studentId) + ' · ' + esc(student.name) + '</h2></div>' +
+        '<span class="badge ' + (rec && rec.status === 'completed' ? 'ok' : 'warn') + '">' + esc(cellLabel(rec)) + '</span>' +
+      '</div>' +
+      renderWeekWorkHtml(student, weekNum, rec);
+    $('detailDlg').showModal();
+  }
+
+  function renderWeeklyView() {
+    const cWeek = window.CSAICurriculum && CSAICurriculum.byWeek[selectedWeek];
+    const students = dashData.students || [];
+    const qCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.quiz).length;
+    const lCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.lab).length;
+    const rCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.reflection).length;
+    const allCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].status === 'completed').length;
+
+    const options = [];
+    for (let n = 1; n <= 15; n++) {
+      const cw = window.CSAICurriculum && CSAICurriculum.byWeek[n];
+      options.push('<option value="' + n + '"' + (n === selectedWeek ? ' selected' : '') + '>W' + n + ' — ' + esc((cw && cw.title) || '') + '</option>');
+    }
+
+    const cards = students.map((s) => {
+      const rec = s.weeks[selectedWeek];
+      const badgeCls = rec.status === 'completed' ? 'ok' : rec.status === 'in-progress' ? 'warn' : '';
+      return (
+        '<div class="card">' +
+          '<div class="toolbar">' +
+            '<div><b>' + esc(s.studentId) + ' · ' + esc(s.name) + '</b></div>' +
+            '<span class="badge ' + badgeCls + '">' + esc(cellLabel(rec)) + '</span>' +
+          '</div>' +
+          (rec.status === 'not-started'
+            ? '<div class="small" style="margin-top:8px">ยังไม่เริ่มทำสัปดาห์นี้</div>'
+            : renderWeekWorkHtml(s, selectedWeek, rec)) +
+        '</div>'
+      );
+    }).join('');
+
+    $('viewPanel').innerHTML =
+      '<div class="toolbar">' +
+        '<label class="small" style="min-width:320px;flex:1"><b>เลือกสัปดาห์ที่ต้องการตรวจ</b><select id="weekPick">' + options.join('') + '</select></label>' +
+        '<div class="actions">' +
+          '<span class="badge ok">ครบ 3 ส่วน: ' + allCount + '/' + students.length + '</span>' +
+          '<span class="badge">Quiz: ' + qCount + '</span>' +
+          '<span class="badge">Lab: ' + lCount + '</span>' +
+          '<span class="badge">Reflection: ' + rCount + '</span>' +
+        '</div>' +
+      '</div>' +
+      (cWeek ? '<div class="small" style="margin-top:6px"><b>ชิ้นงาน:</b> ' + esc(cWeek.artifact) + '</div>' : '') +
+      '<div class="workGrid">' + cards + '</div>';
+
+    $('weekPick').onchange = (e) => {
+      selectedWeek = Number(e.target.value);
+      renderKpis();
+      renderWeeklyView();
+    };
+  }
+
+  function renderExitsView() {
+    const items = (dashData.recentExitTickets || []).filter((it) => exitWeekFilter === 'all' || it.week === exitWeekFilter);
+    const wOpts = ['<option value="all">ทุกสัปดาห์</option>'];
+    for (let n = 1; n <= 15; n++) {
+      wOpts.push('<option value="W' + n + '"' + (exitWeekFilter === 'W' + n ? ' selected' : '') + '>W' + n + '</option>');
+    }
+
+    const listHtml = items.map((it) =>
+      '<div class="card">' +
+        '<div class="toolbar">' +
+          '<div><b>' + esc(it.week) + ' · ' + esc(it.studentId) + ' ' + esc(it.studentName) + '</b></div>' +
+          '<div><span class="badge ok">ความมั่นใจ ' + esc(it.confidence) + '/5</span> <span class="small">' + esc(formatTime(it.timestamp)) + '</span></div>' +
+        '</div>' +
+        '<div class="artItem"><b>1. สิ่งที่ทำได้แล้ว</b><p>' + esc(it.achieved) + '</p></div>' +
+        '<div class="artItem"><b>2. หลักฐานที่ใช้ยืนยัน</b><p>' + esc(it.evidence) + '</p></div>' +
+        '<div class="uncBox"><b>3. ประเด็นที่ยังไม่มั่นใจ (สำหรับทบทวนต้นคาบ)</b><div style="white-space:pre-wrap;margin-top:4px">' + esc(it.uncertainty) + '</div></div>' +
+      '</div>'
+    ).join('');
+
+    $('viewPanel').innerHTML =
+      '<div class="toolbar">' +
+        '<div><b>Exit Tickets (สะท้อนคิด 3 ประโยคทั้งชั้นเรียน)</b><div class="small">แสดงล่าสุด ' + items.length + ' รายการ</div></div>' +
+        '<label class="small" style="min-width:180px">กรองตามสัปดาห์<select id="exitWeekSelect">' + wOpts.join('') + '</select></label>' +
+      '</div>' +
+      (listHtml || '<div class="muted" style="margin-top:12px">ยังไม่มีคำสะท้อนคิดที่ส่งเข้ามา</div>');
+
+    $('exitWeekSelect').onchange = (e) => { exitWeekFilter = e.target.value; renderExitsView(); };
+  }
+
+  function exportClassCsv() {
+    if (!dashData) return;
+    const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/\r?\n/g, ' ').replace(/"/g, '""') + '"';
+    const headers = ['StudentID', 'Name', 'Section', 'PassedWeeks', 'PassedParts'];
+    for (let n = 1; n <= 15; n++) headers.push('W' + n);
+    headers.push('LastUpdated');
+    const rows = [headers.map(csvCell).join(',')];
+    (dashData.students || []).forEach((s) => {
+      const r = [s.studentId, s.name, s.section, s.completedWeeks + '/15', s.completedParts + '/45'];
+      for (let n = 1; n <= 15; n++) r.push(cellLabel(s.weeks[n]));
+      r.push(s.updatedAt || '');
+      rows.push(r.map(csvCell).join(','));
+    });
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'csai2401_class_matrix.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ==================== EVENTS ====================
+  $('teacherLoginForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const pass = $('passcodeInput').value.trim();
+    $('loginSubmitBtn').disabled = true;
+    $('loginMsg').innerHTML = '<div class="feedback warn">กำลังตรวจสอบรหัสผ่านผู้สอน…</div>';
+    try {
+      const res = await apiPost({ action: 'teacher_login', passcode: pass });
+      if (!res || !res.ok) {
+        $('loginSubmitBtn').disabled = false;
+        $('loginMsg').innerHTML = '<div class="feedback bad">' + esc(loginError(res && res.reason)) + '</div>';
+        return;
+      }
+      setToken(res.token);
+      $('passcodeInput').value = '';
+      $('loginMsg').innerHTML = '';
+      loadDashboard();
+    } catch (err) {
+      $('loginSubmitBtn').disabled = false;
+      $('loginMsg').innerHTML = '<div class="feedback bad">เชื่อมต่อไม่สำเร็จ: ' + esc(String(err)) + '</div>';
+    }
+  };
+
+  document.querySelectorAll('.tabBtn').forEach((btn) => {
+    btn.onclick = () => {
+      activeView = btn.dataset.view;
+      renderView();
+    };
+  });
+
+  $('refreshBtn').onclick = () => loadDashboard();
+  $('rebuildMatrixBtn').onclick = async () => {
+    $('rebuildMatrixBtn').disabled = true;
+    try {
+      const res = await apiPost({ action: 'teacher_rebuild_matrix', token: getToken() });
+      alert(res && res.ok ? 'อัปเดตแท็บ Class_Matrix ใน Google Sheets เรียบร้อยแล้ว (' + res.rows + ' แถว)' : 'อัปเดตไม่สำเร็จ: ' + ((res && res.reason) || 'error'));
+    } catch (err) {
+      alert('เชื่อมต่อไม่สำเร็จ: ' + String(err));
+    } finally {
+      $('rebuildMatrixBtn').disabled = false;
+    }
+  };
+  $('exportCsvBtn').onclick = () => exportClassCsv();
+  $('logoutBtn').onclick = () => {
+    setToken('');
+    dashData = null;
+    showLogin('ออกจากระบบผู้สอนแล้ว');
+  };
+  $('closeDetailBtn').onclick = () => $('detailDlg').close();
+
+  if (getToken()) loadDashboard();
+  else showLogin();
+})();
+</script>
+</body>
+</html>
