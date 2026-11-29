@@ -1,38 +1,44 @@
 /**
- * CSAI2401 — Cloud Auth & Progress Sync (Google Apps Script Web App)
+ * CSAI2401 — Cloud Auth, Progress Sync & Teacher Dashboard (Google Apps Script Web App)
+ * Version: 1.1.0
  *
  * คุณสมบัติ:
  * 1) ตรวจสอบรายชื่อนักศึกษาจากแท็บ private "Roster" ใน Google Sheets (ไม่มี PII บน GitHub)
- * 2) รองรับ PIN 4-6 หลัก (เข้าครั้งแรกตั้ง PIN ส่วนตัวอัตโนมัติ เก็บเฉพาะ SHA-256 salted hash;
- *    หากลืม PIN อาจารย์เพียงลบค่าในคอลัมน์ pinHash เพื่อให้นักศึกษาตั้งใหม่ได้)
+ * 2) รองรับ PIN 4–6 หลัก (เข้าครั้งแรกตั้ง PIN ส่วนตัว เก็บเฉพาะ SHA-256 salted hash)
  * 3) บันทึกความคืบหน้าครบ 3 ส่วน (Quiz 5/10 + Lab & Artifact + Reflection 3 ประโยค)
- *    ลงชีต Progress_State, Weekly_Summary, Exit_Tickets และ Audit_Log
- * 4) ย้ายเครื่องเรียนต่อได้ทันทีด้วย Authoritative Cloud State + LockService กันเขียนทับ
+ *    ลงชีต Progress_State, Weekly_Summary, Exit_Tickets, Class_Matrix และ Audit_Log
+ * 4) แท็บ Class_Matrix (24 คน × W1–W15) อัปเดตอัตโนมัติพร้อมสีสถานะ
+ * 5) รองรับหน้า Teacher Dashboard (teacher.html) ป้องกันด้วย Teacher Passcode แบบ fail-closed
  *
- * วิธีติดตั้ง:
- * 1. สร้าง Google Sheet ใหม่ → Extensions → Apps Script
- * 2. วางโค้ดไฟล์นี้ทั้งหมดแล้วกด Save
- * 3. เลือกฟังก์ชัน setupSheets แล้วกด Run หนึ่งครั้ง (อนุญาตสิทธิ์)
- * 4. วางรายชื่อนักศึกษา (studentId, studentName, section) ลงในแท็บ Roster
- * 5. Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone
- * 6. นำ URL ที่ลงท้ายด้วย /exec ไปวางใน csai2104/cloud-config.js
+ * การตั้งรหัสผ่านอาจารย์ (เลือกวิธีใดวิธีหนึ่ง):
+ * - วิธีที่ 1 (แนะนำ): ไปที่ Project Settings (เฟืองด้านซ้าย) → Script Properties → Add script property
+ *   Property: TEACHER_PASSCODE | Value: รหัสผ่านที่อาจารย์ตั้งเอง (อย่างน้อย 6 ตัวอักษร)
+ * - วิธีที่ 2: แก้ข้อความในฟังก์ชัน setupTeacherPasscode() ด้านล่าง แล้วเลือกฟังก์ชันนั้นกด Run หนึ่งครั้ง
  */
 
 const APP_COURSE = 'CSAI2401';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const TZ = 'Asia/Bangkok';
-const REQUIRE_PIN = true; // ตั้งเป็น false หากต้องการให้เข้าด้วยรหัสนักศึกษาอย่างเดียว
+const REQUIRE_PIN = true;
 
 const SHEET_NAMES = {
   roster: 'Roster',
+  matrix: 'Class_Matrix',
   progress: 'Progress_State',
   weekly: 'Weekly_Summary',
   exitTickets: 'Exit_Tickets',
   audit: 'Audit_Log',
 };
 
+const MATRIX_HEADERS = [
+  'studentId', 'studentName', 'section', 'passedWeeks', 'passedParts',
+  'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13', 'W14', 'W15',
+  'lastUpdated'
+];
+
 const SHEET_HEADERS = {
   Roster: ['studentId', 'studentName', 'section', 'pinHash', 'status', 'lastLoginAt'],
+  Class_Matrix: MATRIX_HEADERS,
   Progress_State: ['studentId', 'studentName', 'section', 'completedWeeks', 'completedParts', 'updatedAt', 'stateJson'],
   Weekly_Summary: [
     'key', 'studentId', 'studentName', 'section', 'week', 'title', 'weekStatus',
@@ -56,9 +62,28 @@ function setupSheets() {
       sh.setFrozenRows(1);
     }
   });
-  // Ensure server secret exists for signing session tokens & hashing PINs
   getServerSecret_();
-  return { ok: true, message: 'CSAI2401 sheets initialized', sheets: Object.keys(SHEET_HEADERS) };
+  rebuildClassMatrix_();
+  return { ok: true, message: 'CSAI2401 sheets initialized (v' + APP_VERSION + ')', sheets: Object.keys(SHEET_HEADERS) };
+}
+
+/**
+ * เรียกใช้จากเมนู Apps Script Editor เพื่อตั้งรหัสผ่านอาจารย์ (กรณีไม่ใช้ Script Properties)
+ * แก้คำว่า 'CHANGE_ME_STRONG_PASS' เป็นรหัสผ่านของอาจารย์แล้วกด Run หนึ่งครั้ง จากนั้นลบข้อความเดิมออกได้
+ */
+function setupTeacherPasscode() {
+  const rawPass = 'CHANGE_ME_STRONG_PASS';
+  if (!rawPass || rawPass === 'CHANGE_ME_STRONG_PASS' || rawPass.length < 6) {
+    throw new Error('กรุณาแก้ rawPass เป็นรหัสผ่านอาจารย์อย่างน้อย 6 ตัวอักษรก่อนกด Run (หรือตั้งค่า TEACHER_PASSCODE ใน Project Settings → Script Properties)');
+  }
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('CSAI2401_TEACHER_PASS_HASH', hashTeacherPass_(rawPass));
+  Logger.log('Teacher passcode hash saved successfully.');
+  return { ok: true };
+}
+
+function rebuildClassMatrix() {
+  return rebuildClassMatrix_();
 }
 
 function doGet(e) {
@@ -66,13 +91,14 @@ function doGet(e) {
   const action = String(params.action || 'health').toLowerCase();
   try {
     if (action === 'health') {
-      const roster = readRosterMap_();
+      const roster = readRosterList_();
       return jsonOut_({
         ok: true,
         course: APP_COURSE,
         version: APP_VERSION,
         requirePin: REQUIRE_PIN,
-        rosterCount: Object.keys(roster).length,
+        rosterCount: roster.length,
+        teacherConfigured: isTeacherPassConfigured_(),
         serverTime: nowIso_(),
       });
     }
@@ -93,6 +119,10 @@ function doPost(e) {
     if (action === 'login') return jsonOut_(handleLogin_(body));
     if (action === 'load') return jsonOut_(handleLoad_(body));
     if (action === 'sync') return jsonOut_(handleSync_(body));
+    if (action === 'teacher_login') return jsonOut_(handleTeacherLogin_(body));
+    if (action === 'teacher_dashboard') return jsonOut_(handleTeacherDashboard_(body));
+    if (action === 'teacher_reset_pin') return jsonOut_(handleTeacherResetPin_(body));
+    if (action === 'teacher_rebuild_matrix') return jsonOut_(handleTeacherRebuildMatrix_(body));
     return jsonOut_({ ok: false, reason: 'unknown-action' });
   } catch (err) {
     return jsonOut_({ ok: false, reason: 'server-error', message: String(err) });
@@ -101,6 +131,7 @@ function doPost(e) {
   }
 }
 
+// ==================== STUDENT AUTH & SYNC ====================
 function handleLogin_(body) {
   const studentId = normalizeId_(body.studentId);
   const pin = String(body.pin || '').trim();
@@ -214,6 +245,7 @@ function handleSync_(body) {
   if (report && Array.isArray(report.weeks)) {
     upsertWeeklySummary_(student, report.weeks, ts);
   }
+  upsertClassMatrixRow_(student, clientState, completedWeeks, completedParts, ts);
   appendAudit_('sync', studentId, 'ok', 'weeks=' + completedWeeks + '/15 parts=' + completedParts + '/45');
 
   return {
@@ -224,38 +256,279 @@ function handleSync_(body) {
   };
 }
 
-function readRosterMap_() {
+// ==================== TEACHER DASHBOARD ENDPOINTS ====================
+function handleTeacherLogin_(body) {
+  if (!isTeacherPassConfigured_()) {
+    return { ok: false, reason: 'teacher-passcode-not-configured' };
+  }
+  const passcode = String(body.passcode || '').trim();
+  if (!passcode) return { ok: false, reason: 'passcode-required' };
+  if (!verifyTeacherPasscode_(passcode)) {
+    appendAudit_('teacher_login', 'TEACHER', 'denied', 'wrong-passcode');
+    return { ok: false, reason: 'wrong-teacher-passcode' };
+  }
+  const token = issueTeacherToken_();
+  appendAudit_('teacher_login', 'TEACHER', 'ok', 'authenticated');
+  return { ok: true, token: token, serverTime: nowIso_() };
+}
+
+function handleTeacherDashboard_(body) {
+  if (!verifyTeacherToken_(String(body.token || ''))) {
+    return { ok: false, reason: 'teacher-unauthorized' };
+  }
+  const roster = readRosterList_();
+  const progressMap = readAllProgressMap_();
+  const students = roster.map(function (r) {
+    const p = progressMap[r.studentId] || null;
+    const weeks = {};
+    let completedWeeks = 0;
+    let completedParts = 0;
+    for (let n = 1; n <= 15; n++) {
+      const rec = extractWeekSummary_(p && p.state, n);
+      weeks[n] = rec;
+      if (rec.status === 'completed') completedWeeks++;
+      if (rec.partsDone.quiz) completedParts++;
+      if (rec.partsDone.lab) completedParts++;
+      if (rec.partsDone.reflection) completedParts++;
+    }
+    return {
+      studentId: r.studentId,
+      name: r.name,
+      section: r.section,
+      hasPin: Boolean(r.pinHash),
+      status: r.status,
+      lastLoginAt: r.lastLoginAt,
+      updatedAt: p ? p.updatedAt : '',
+      completedWeeks: completedWeeks,
+      completedParts: completedParts,
+      weeks: weeks,
+    };
+  });
+
+  const recentExitTickets = readRecentExitTickets_(60);
+  return {
+    ok: true,
+    course: APP_COURSE,
+    version: APP_VERSION,
+    generatedAt: nowIso_(),
+    students: students,
+    recentExitTickets: recentExitTickets,
+  };
+}
+
+function handleTeacherResetPin_(body) {
+  if (!verifyTeacherToken_(String(body.token || ''))) {
+    return { ok: false, reason: 'teacher-unauthorized' };
+  }
+  const studentId = normalizeId_(body.studentId);
+  if (!studentId) return { ok: false, reason: 'student-id-required' };
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sh = ss.getSheetByName(SHEET_NAMES.roster);
+  if (!sh) return { ok: false, reason: 'roster-sheet-missing' };
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (normalizeId_(rows[i][0]) === studentId) {
+      sh.getRange(i + 1, 4).setValue('');
+      appendAudit_('teacher_reset_pin', studentId, 'ok', 'pin-cleared');
+      return { ok: true, studentId: studentId };
+    }
+  }
+  return { ok: false, reason: 'student-not-in-roster' };
+}
+
+function handleTeacherRebuildMatrix_(body) {
+  if (!verifyTeacherToken_(String(body.token || ''))) {
+    return { ok: false, reason: 'teacher-unauthorized' };
+  }
+  const res = rebuildClassMatrix_();
+  appendAudit_('teacher_rebuild_matrix', 'TEACHER', 'ok', 'rows=' + res.rows);
+  return res;
+}
+
+// ==================== CLASS_MATRIX SHEET BUILDER ====================
+function extractWeekSummary_(stateObj, n) {
+  const wk = stateObj && stateObj.weeks && stateObj.weeks['w' + n] ? stateObj.weeks['w' + n] : null;
+  const parts = wk && wk.parts ? wk.parts : {};
+  const legacy = Boolean(wk && wk.source === 'legacy' && wk.completed);
+  const qDone = Boolean((parts.quiz && parts.quiz.completed) || legacy);
+  const lDone = Boolean((parts.lab && parts.lab.completed) || legacy);
+  const rDone = Boolean((parts.reflection && parts.reflection.completed) || legacy);
+  const allDone = legacy || (qDone && lDone && rDone);
+  const hasAny = qDone || lDone || rDone || Boolean(parts.quiz || parts.lab || parts.reflection);
+  return {
+    week: n,
+    status: allDone ? 'completed' : hasAny ? 'in-progress' : 'not-started',
+    partsDone: { quiz: qDone, lab: lDone, reflection: rDone, legacy: legacy },
+    quiz: parts.quiz || null,
+    lab: parts.lab || null,
+    reflection: parts.reflection || null,
+  };
+}
+
+function formatMatrixCell_(rec) {
+  if (rec.status === 'completed') return '✓ Q·L·R';
+  if (rec.status === 'not-started') return '—';
+  return (rec.partsDone.quiz ? 'Q✓' : 'Q·') + ' ' +
+    (rec.partsDone.lab ? 'L✓' : 'L·') + ' ' +
+    (rec.partsDone.reflection ? 'R✓' : 'R·');
+}
+
+function cellColorForStatus_(st) {
+  if (st === 'completed') return '#d1fae5';
+  if (st === 'in-progress') return '#fef3c7';
+  return '#ffffff';
+}
+
+function buildMatrixRow_(student, stateObj, fallbackWeeks, fallbackParts, updatedAt) {
+  let doneW = 0;
+  let doneP = 0;
+  const cells = [];
+  const colors = [];
+  for (let n = 1; n <= 15; n++) {
+    const rec = extractWeekSummary_(stateObj, n);
+    if (rec.status === 'completed') doneW++;
+    if (rec.partsDone.quiz) doneP++;
+    if (rec.partsDone.lab) doneP++;
+    if (rec.partsDone.reflection) doneP++;
+    cells.push(formatMatrixCell_(rec));
+    colors.push(cellColorForStatus_(rec.status));
+  }
+  const wCount = stateObj ? doneW : Number(fallbackWeeks || 0);
+  const pCount = stateObj ? doneP : Number(fallbackParts || 0);
+  return {
+    values: [student.studentId, student.name, student.section, wCount + '/15', pCount + '/45'].concat(cells).concat([updatedAt || '']),
+    weekColors: colors,
+  };
+}
+
+function rebuildClassMatrix_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAMES.matrix);
+  if (!sh) sh = ss.insertSheet(SHEET_NAMES.matrix);
+
+  const roster = readRosterList_();
+  const progressMap = readAllProgressMap_();
+  sh.clear();
+  sh.getRange(1, 1, 1, MATRIX_HEADERS.length).setValues([MATRIX_HEADERS])
+    .setFontWeight('bold').setBackground('#102a43').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(3);
+
+  if (!roster.length) return { ok: true, rows: 0 };
+
+  const allValues = [];
+  const allColors = [];
+  roster.forEach(function (r) {
+    const p = progressMap[r.studentId] || null;
+    const built = buildMatrixRow_(r, p ? p.state : null, p ? p.completedWeeks : 0, p ? p.completedParts : 0, p ? p.updatedAt : '');
+    allValues.push(built.values);
+    allColors.push(['#ffffff', '#ffffff', '#ffffff', '#f0f9ff', '#f0f9ff'].concat(built.weekColors).concat(['#ffffff']));
+  });
+
+  const range = sh.getRange(2, 1, allValues.length, MATRIX_HEADERS.length);
+  range.setValues(allValues);
+  range.setBackgrounds(allColors);
+  range.setFontColor('#111827').setFontWeight('normal');
+  sh.getRange(2, 4, allValues.length, 17).setHorizontalAlignment('center');
+  return { ok: true, rows: allValues.length, updatedAt: nowIso_() };
+}
+
+function upsertClassMatrixRow_(student, stateObj, completedWeeks, completedParts, ts) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET_NAMES.matrix);
+  if (!sh || sh.getLastRow() <= 1) {
+    rebuildClassMatrix_();
+    return;
+  }
+  const built = buildMatrixRow_(student, stateObj, completedWeeks, completedParts, ts);
+  const bgRow = ['#ffffff', '#ffffff', '#ffffff', '#f0f9ff', '#f0f9ff'].concat(built.weekColors).concat(['#ffffff']);
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (normalizeId_(rows[i][0]) === student.studentId) {
+      const r = sh.getRange(i + 1, 1, 1, built.values.length);
+      r.setValues([built.values]);
+      r.setBackgrounds([bgRow]);
+      return;
+    }
+  }
+  sh.appendRow(built.values);
+  const lastRow = sh.getLastRow();
+  sh.getRange(lastRow, 1, 1, built.values.length).setBackgrounds([bgRow]);
+}
+
+// ==================== DATA READ/WRITE HELPERS ====================
+function readRosterList_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SHEET_NAMES.roster);
+  const list = [];
+  if (!sh) return list;
+  const rows = sh.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    const id = normalizeId_(rows[i][0]);
+    if (!id) continue;
+    list.push({
+      studentId: id,
+      name: String(rows[i][1] || '').trim(),
+      section: String(rows[i][2] || 'Sec 01').trim() || 'Sec 01',
+      pinHash: String(rows[i][3] || '').trim(),
+      status: String(rows[i][4] || 'active').trim().toLowerCase(),
+      lastLoginAt: String(rows[i][5] || '').trim(),
+    });
+  }
+  return list;
+}
+
+function readRosterMap_() {
+  const map = {};
+  readRosterList_().forEach(function (r) { map[r.studentId] = r; });
+  return map;
+}
+
+function readAllProgressMap_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SHEET_NAMES.progress);
   const map = {};
   if (!sh) return map;
   const rows = sh.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
     const id = normalizeId_(rows[i][0]);
     if (!id) continue;
+    let parsed = null;
+    try { parsed = rows[i][6] ? JSON.parse(String(rows[i][6])) : null; } catch (_) {}
     map[id] = {
-      studentId: id,
-      name: String(rows[i][1] || '').trim(),
-      section: String(rows[i][2] || 'Sec 01').trim() || 'Sec 01',
-      status: String(rows[i][4] || 'active').trim().toLowerCase(),
+      completedWeeks: Number(rows[i][3] || 0),
+      completedParts: Number(rows[i][4] || 0),
+      updatedAt: String(rows[i][5] || ''),
+      state: parsed,
     };
   }
   return map;
 }
 
 function readProgressState_(studentId) {
+  const map = readAllProgressMap_();
+  return map[studentId] || null;
+}
+
+function readRecentExitTickets_(limit) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sh = ss.getSheetByName(SHEET_NAMES.progress);
-  if (!sh) return null;
-  const rows = sh.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (normalizeId_(rows[i][0]) === studentId) {
-      let parsed = null;
-      try { parsed = rows[i][6] ? JSON.parse(String(rows[i][6])) : null; } catch (_) {}
-      return { updatedAt: String(rows[i][5] || ''), state: parsed };
-    }
-  }
-  return null;
+  const sh = ss.getSheetByName(SHEET_NAMES.exitTickets);
+  if (!sh || sh.getLastRow() <= 1) return [];
+  const rows = sh.getDataRange().getValues().slice(1);
+  const items = rows.map(function (r) {
+    return {
+      timestamp: String(r[0] || ''),
+      studentId: normalizeId_(r[1]),
+      studentName: String(r[2] || ''),
+      section: String(r[3] || ''),
+      week: String(r[4] || ''),
+      confidence: Number(r[5] || 0),
+      achieved: String(r[6] || ''),
+      evidence: String(r[7] || ''),
+      uncertainty: String(r[8] || ''),
+    };
+  });
+  return items.reverse().slice(0, limit || 60);
 }
 
 function upsertProgressState_(student, completedWeeks, completedParts, stateObj, ts) {
@@ -336,7 +609,6 @@ function upsertWeeklySummary_(student, weeks, ts) {
       sh.appendRow(rowData);
     }
 
-    // Append Exit Ticket feed when reflection text is new/updated
     if (refl && refl.completed) {
       const nextSig = String(refl.achieved || '') + '|' + String(refl.evidence || '') + '|' + String(refl.uncertainty || '');
       if (prevReflectionHash[key] !== nextSig) {
@@ -357,6 +629,7 @@ function appendAudit_(action, studentId, status, detail) {
   } catch (_) {}
 }
 
+// ==================== SECURITY & CRYPTO HELPERS ====================
 function normalizeId_(v) {
   return String(v == null ? '' : v).replace(/\s+/g, '').trim();
 }
@@ -380,6 +653,26 @@ function hashPin_(studentId, pin) {
   return sha256Hex_(getServerSecret_() + '|pin|' + studentId + '|' + pin);
 }
 
+function hashTeacherPass_(passcode) {
+  return sha256Hex_(getServerSecret_() + '|teacher_pass|' + String(passcode));
+}
+
+function isTeacherPassConfigured_() {
+  const props = PropertiesService.getScriptProperties();
+  const plain = String(props.getProperty('TEACHER_PASSCODE') || '').trim();
+  const hash = String(props.getProperty('CSAI2401_TEACHER_PASS_HASH') || '').trim();
+  return Boolean(plain.length >= 6 || hash.length >= 32);
+}
+
+function verifyTeacherPasscode_(candidate) {
+  const props = PropertiesService.getScriptProperties();
+  const plain = String(props.getProperty('TEACHER_PASSCODE') || '').trim();
+  if (plain && plain.length >= 6 && candidate === plain) return true;
+  const hash = String(props.getProperty('CSAI2401_TEACHER_PASS_HASH') || '').trim();
+  if (hash && hashTeacherPass_(candidate) === hash) return true;
+  return false;
+}
+
 function issueToken_(studentId) {
   const dayBucket = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   const sig = sha256Hex_(getServerSecret_() + '|tok|' + studentId + '|' + dayBucket);
@@ -391,13 +684,29 @@ function verifyToken_(studentId, token) {
   const parts = String(token).split('.');
   const dayBucket = parts[0];
   const sig = parts[1];
-  // Allow tokens issued today or yesterday (for midnight rollover)
   const now = new Date();
   const today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   const yesterday = Utilities.formatDate(new Date(now.getTime() - 86400000), TZ, 'yyyy-MM-dd');
   if (dayBucket !== today && dayBucket !== yesterday) return false;
-  const expected = sha256Hex_(getServerSecret_() + '|tok|' + studentId + '|' + dayBucket);
-  return sig === expected;
+  return sig === sha256Hex_(getServerSecret_() + '|tok|' + studentId + '|' + dayBucket);
+}
+
+function issueTeacherToken_() {
+  const dayBucket = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const sig = sha256Hex_(getServerSecret_() + '|teacher_tok|' + dayBucket);
+  return dayBucket + '.' + sig;
+}
+
+function verifyTeacherToken_(token) {
+  if (!token || token.indexOf('.') < 0) return false;
+  const parts = String(token).split('.');
+  const dayBucket = parts[0];
+  const sig = parts[1];
+  const now = new Date();
+  const today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  const yesterday = Utilities.formatDate(new Date(now.getTime() - 86400000), TZ, 'yyyy-MM-dd');
+  if (dayBucket !== today && dayBucket !== yesterday) return false;
+  return sig === sha256Hex_(getServerSecret_() + '|teacher_tok|' + dayBucket);
 }
 
 function nowIso_() {
