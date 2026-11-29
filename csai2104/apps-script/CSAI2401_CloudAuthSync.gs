@@ -406,7 +406,10 @@ function rebuildClassMatrix_() {
   let sh = ss.getSheetByName(SHEET_NAMES.matrix);
   if (!sh) sh = ss.insertSheet(SHEET_NAMES.matrix);
 
-  const roster = readRosterList_();
+  const roster = readRosterList_().sort(function (a, b) {
+    const sCmp = String(a.section || '').localeCompare(String(b.section || ''), 'th', { numeric: true });
+    return sCmp !== 0 ? sCmp : String(a.studentId || '').localeCompare(String(b.studentId || ''), 'en', { numeric: true });
+  });
   const progressMap = readAllProgressMap_();
   sh.clear();
   sh.getRange(1, 1, 1, MATRIX_HEADERS.length).setValues([MATRIX_HEADERS])

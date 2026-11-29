@@ -199,7 +199,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
   <p class="muted">ข้อมูลนี้เก็บไว้เฉพาะในเบราว์เซอร์ของผู้เรียน เพื่อแสดงบนไฟล์ Export JSON / CSV สำหรับส่งอาจารย์</p>
   <label class="small">รหัสนักศึกษา<input id="pStudentId" type="text" placeholder="เช่น 6800000001"></label>
   <label class="small" style="display:block;margin-top:8px">ชื่อ-สกุล<input id="pName" type="text" placeholder="เช่น นางสาวสมใจ วิศวกรรม"></label>
-  <label class="small" style="display:block;margin-top:8px">กลุ่มเรียน (Section)<input id="pSection" type="text" placeholder="เช่น Sec 01"></label>
+  <label class="small" style="display:block;margin-top:8px">กลุ่มเรียน (Section)<input id="pSection" type="text" placeholder="เช่น 101 หรือ 201"></label>
   <div class="actions" style="margin-top:14px">
     <button id="saveProfileBtn" class="good">บันทึกข้อมูล</button>
     <button id="closeProfileBtn" class="secondary">ปิด</button>
@@ -408,12 +408,14 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
     const badgeCls = syncSt.status === 'synced' ? 'ok' : syncSt.status === 'error' ? 'bad' : 'warn';
 
     if (sess && sess.student) {
+      const rawSec = String(sess.student.section || '101').trim();
+      const secLabel = /^\d+$/.test(rawSec) ? ('กลุ่ม ' + rawSec) : rawSec;
       bar.hidden = false;
       bar.innerHTML =
         '<div class="toolbar">' +
           '<div>' +
             '<b>🎓 ' + esc(sess.student.studentId) + (sess.student.name ? ' · ' + esc(sess.student.name) : '') + '</b>' +
-            ' <span class="badge">' + esc(sess.student.section || 'Sec 01') + '</span>' +
+            ' <span class="badge">' + esc(secLabel) + '</span>' +
             ' <span class="badge ' + badgeCls + '">' + esc(syncSt.message || (sess.mode === 'cloud' ? 'บันทึกขึ้นชีตอาจารย์แล้ว' : 'แยกบัญชีในเครื่องแล้ว')) + '</span>' +
           '</div>' +
           '<div class="actions">' +

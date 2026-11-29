@@ -51,6 +51,12 @@ input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
   color:var(--text);font-weight:800;cursor:pointer;text-align:center;
 }
 .tabBtn.active{border-color:var(--warn);background:#251f10;color:#fff7d6}
+.secBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:#0b1a2d}
+.secBtn{
+  padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#10243a;
+  color:var(--text);font-weight:800;font-size:13px;cursor:pointer;
+}
+.secBtn.active{border-color:var(--accent);background:#163861;color:#eef7ff;box-shadow:0 0 0 2px #70a5ff33}
 .badge{
   display:inline-block;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:800;
   border:1px solid var(--line);color:var(--muted);background:#081523;
@@ -58,6 +64,7 @@ input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 .badge.ok{border-color:var(--ok);color:#a7f3d0;background:var(--okbg)}
 .badge.warn{border-color:var(--warn);color:#ffe599;background:var(--warnbg)}
 .badge.bad{border-color:var(--bad);color:#ffc7cc;background:var(--badbg)}
+.badge.sec{border-color:#4b79b8;color:#cfe4ff;background:#102948}
 .feedback{padding:12px;border-radius:12px;margin-top:10px;background:#17233a;border:1px solid var(--line)}
 .feedback.ok{background:var(--okbg);border-color:var(--ok);color:#bdf6dc}
 .feedback.bad{background:var(--badbg);border-color:var(--bad);color:#ffd1d6}
@@ -112,7 +119,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
         <span class="badge ok">Google Sheets Protected</span>
       </div>
       <h2 style="margin:6px 0 8px">🔐 เข้าสู่ระบบผู้สอน</h2>
-      <p class="muted" style="margin:0 0 12px">กรอกรหัสผ่านอาจารย์ที่ตั้งไว้ใน Apps Script (<code>TEACHER_PASSCODE</code>) เพื่อดูความคืบหน้าทั้ง 24 คน × 15 สัปดาห์ ตรวจชิ้นงาน และรีเซ็ต PIN</p>
+      <p class="muted" style="margin:0 0 12px">กรอกรหัสผ่านอาจารย์ที่ตั้งไว้ใน Apps Script (<code>TEACHER_PASSCODE</code>) เพื่อดูความคืบหน้าทุกกลุ่มเรียน (101, 201) × 15 สัปดาห์ ตรวจชิ้นงาน และรีเซ็ต PIN</p>
       <label class="small" style="display:block"><b>รหัสผ่านผู้สอน (Teacher Passcode)</b>
         <input id="passcodeInput" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่านอาจารย์">
       </label>
@@ -122,10 +129,11 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
   </section>
 
   <div id="dashboardRoot" hidden>
+    <div class="secBar" id="sectionBar"></div>
     <div class="kpis" id="kpiBar"></div>
 
     <div class="tabs" role="tablist">
-      <button type="button" class="tabBtn active" data-view="matrix">1. ตาราง Matrix (24 คน × 15 สัปดาห์)</button>
+      <button type="button" class="tabBtn active" data-view="matrix">1. ตาราง Matrix (รายคน × 15 สัปดาห์)</button>
       <button type="button" class="tabBtn" data-view="weekly">2. ตรวจงานรายสัปดาห์ (Quiz · Artifact · Reflection)</button>
       <button type="button" class="tabBtn" data-view="exits">3. Exit Tickets สะท้อนคิดล่าสุด</button>
     </div>
@@ -152,8 +160,10 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const TOKEN_KEY = 'csai2401_teacher_token_v1';
+  const DEFAULT_SECTIONS = ['101', '201'];
   let dashData = null;
   let activeView = 'matrix';
+  let selectedSection = 'all';
   let searchQuery = '';
   let statusFilter = 'all';
   let selectedWeek = 1;
@@ -230,6 +240,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
       }
       dashData = res;
       $('lastRefreshText').textContent = 'อัปเดตล่าสุด: ' + formatTime(res.generatedAt);
+      renderSectionBar();
       renderKpis();
       renderView();
     } catch (err) {
@@ -245,16 +256,87 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     if (msg) $('loginMsg').innerHTML = '<div class="feedback warn">' + esc(msg) + '</div>';
   }
 
+  function normalizeSection(sec) {
+    return String(sec == null ? '' : sec).trim().replace(/\.0$/, '');
+  }
+
+  function formatSection(sec) {
+    const s = normalizeSection(sec);
+    if (!s) return 'ไม่ระบุกลุ่ม';
+    return /^\d+$/.test(s) ? ('กลุ่ม ' + s) : s;
+  }
+
+  function getAvailableSections() {
+    const set = new Set(DEFAULT_SECTIONS);
+    ((dashData && dashData.students) || []).forEach((s) => {
+      const sec = normalizeSection(s.section);
+      if (sec) set.add(sec);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+  }
+
+  function getSectionStudents() {
+    const all = (dashData && dashData.students) || [];
+    const filtered = selectedSection === 'all'
+      ? all
+      : all.filter((s) => normalizeSection(s.section) === selectedSection);
+    return filtered.slice().sort((a, b) => {
+      const sCmp = normalizeSection(a.section).localeCompare(normalizeSection(b.section), 'th', { numeric: true });
+      return sCmp !== 0 ? sCmp : String(a.studentId || '').localeCompare(String(b.studentId || ''), 'en', { numeric: true });
+    });
+  }
+
+  function renderSectionBar() {
+    const all = (dashData && dashData.students) || [];
+    const sections = getAvailableSections();
+    if (selectedSection !== 'all' && !sections.includes(selectedSection)) selectedSection = 'all';
+
+    const counts = {};
+    all.forEach((s) => {
+      const sec = normalizeSection(s.section);
+      counts[sec] = (counts[sec] || 0) + 1;
+    });
+
+    const btns = [
+      '<button type="button" class="secBtn' + (selectedSection === 'all' ? ' active' : '') + '" data-sec="all">ทุกกลุ่ม (' + all.length + ' คน)</button>'
+    ];
+    sections.forEach((sec) => {
+      const c = counts[sec] || 0;
+      btns.push(
+        '<button type="button" class="secBtn' + (selectedSection === sec ? ' active' : '') + '" data-sec="' + esc(sec) + '">' +
+          esc(formatSection(sec)) + ' (' + c + ' คน)' +
+        '</button>'
+      );
+    });
+
+    $('sectionBar').innerHTML =
+      '<span class="small" style="font-weight:800">🏫 เลือกกลุ่มเรียน:</span>' + btns.join('');
+
+    $('exportCsvBtn').textContent = selectedSection === 'all'
+      ? '⬇ Export CSV (ทุกกลุ่ม)'
+      : '⬇ Export CSV (' + formatSection(selectedSection) + ')';
+
+    $('sectionBar').querySelectorAll('.secBtn').forEach((btn) => {
+      btn.onclick = () => {
+        selectedSection = btn.dataset.sec;
+        renderSectionBar();
+        renderKpis();
+        renderView();
+      };
+    });
+  }
+
   function renderKpis() {
-    const students = (dashData && dashData.students) || [];
+    const students = getSectionStudents();
     const total = students.length;
     const activeCount = students.filter((s) => s.completedParts > 0 || s.lastLoginAt).length;
     const avgWeeks = total ? (students.reduce((a, s) => a + s.completedWeeks, 0) / total).toFixed(1) : '0.0';
     const avgParts = total ? (students.reduce((a, s) => a + s.completedParts, 0) / total).toFixed(1) : '0.0';
     const w1Done = students.filter((s) => s.weeks && s.weeks[selectedWeek] && s.weeks[selectedWeek].status === 'completed').length;
+    const scopeLabel = selectedSection === 'all' ? 'นักศึกษาทั้งหมดใน Roster' : 'นักศึกษาใน' + formatSection(selectedSection);
 
     $('kpiBar').innerHTML =
-      '<div class="kpi"><span class="small">นักศึกษาใน Roster</span><b>' + total + ' คน</b></div>' +
+      '<div class="kpi"><span class="small">' + esc(scopeLabel) + '</span><b>' + total + ' คน</b></div>' +
       '<div class="kpi"><span class="small">เข้าเรียนแล้ว</span><b>' + activeCount + '/' + total + ' คน</b></div>' +
       '<div class="kpi"><span class="small">เฉลี่ยความคืบหน้า</span><b>' + avgWeeks + '/15 สัปดาห์</b><span class="small">(' + avgParts + '/45 ส่วน)</span></div>' +
       '<div class="kpi"><span class="small">ผ่านครบ 3 ส่วนใน W' + selectedWeek + '</span><b>' + w1Done + '/' + total + ' คน</b></div>';
@@ -277,6 +359,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
   }
 
   function renderMatrixView() {
+    const secStudents = getSectionStudents();
     const weekHeaders = [];
     for (let n = 1; n <= 15; n++) weekHeaders.push('<th>W' + n + ([5, 10, 15].includes(n) ? ' ★' : '') + '</th>');
 
@@ -284,7 +367,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
       '<div class="filterBar">' +
         '<label class="small">ค้นหารหัสหรือชื่อนักศึกษา<input id="searchBox" type="text" value="' + esc(searchQuery) + '" placeholder="พิมพ์รหัสนักศึกษา หรือชื่อ…"></label>' +
         '<label class="small">กรองสถานะ<select id="statusSelect">' +
-          '<option value="all"' + (statusFilter === 'all' ? ' selected' : '') + '>ทั้งหมด (' + dashData.students.length + ' คน)</option>' +
+          '<option value="all"' + (statusFilter === 'all' ? ' selected' : '') + '>ทั้งหมด (' + secStudents.length + ' คน)</option>' +
           '<option value="active"' + (statusFilter === 'active' ? ' selected' : '') + '>เริ่มเรียนแล้ว</option>' +
           '<option value="not-started"' + (statusFilter === 'not-started' ? ' selected' : '') + '>ยังไม่เริ่ม</option>' +
         '</select></label>' +
@@ -295,9 +378,9 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
       '</tr></thead><tbody id="matrixTbody"></tbody></table></div>';
 
     function renderMatrixRows() {
-      const students = (dashData.students || []).filter((s) => {
+      const students = getSectionStudents().filter((s) => {
         const q = searchQuery.toLowerCase();
-        const matchQ = !q || s.studentId.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+        const matchQ = !q || s.studentId.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || normalizeSection(s.section).toLowerCase().includes(q);
         const matchSt =
           statusFilter === 'all' ||
           (statusFilter === 'active' && s.completedParts > 0) ||
@@ -319,13 +402,13 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
         }
         return (
           '<tr>' +
-            '<td class="stickyCol"><b>' + esc(s.studentId) + '</b><div class="small">' + esc(s.name) + '</div></td>' +
+            '<td class="stickyCol"><b>' + esc(s.studentId) + '</b> <span class="badge sec">' + esc(formatSection(s.section)) + '</span><div class="small">' + esc(s.name) + '</div></td>' +
             '<td><b>' + s.completedWeeks + '/15</b><div class="small">' + s.completedParts + '/45</div></td>' +
             cells.join('') +
             '<td><button type="button" class="secondary resetPinBtn" data-sid="' + esc(s.studentId) + '" data-name="' + esc(s.name) + '"' + (s.hasPin ? '' : ' disabled') + ' style="padding:5px 8px;font-size:11.5px">' + (s.hasPin ? '🔑 รีเซ็ต PIN' : 'ยังไม่ตั้ง PIN') + '</button></td>' +
           '</tr>'
         );
-      }).join('') || '<tr><td colspan="18" class="muted">ไม่พบรายชื่อที่ตรงเงื่อนไข</td></tr>';
+      }).join('') || '<tr><td colspan="18" class="muted">ไม่พบรายชื่อในกลุ่มที่เลือก (ตรวจคอลัมน์ section ในแท็บ Roster ให้เป็น 101 หรือ 201)</td></tr>';
 
       tbody.querySelectorAll('.cellBtn').forEach((btn) => {
         btn.onclick = () => openStudentWeekDetail(btn.dataset.sid, Number(btn.dataset.w));
@@ -423,7 +506,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     const cWeek = window.CSAICurriculum && CSAICurriculum.byWeek[weekNum];
     $('detailBody').innerHTML =
       '<div class="toolbar">' +
-        '<div><div class="small"><b>W' + weekNum + ' · ' + esc((cWeek && cWeek.title) || '') + '</b></div>' +
+        '<div><div class="small"><b>W' + weekNum + ' · ' + esc((cWeek && cWeek.title) || '') + '</b> <span class="badge sec">' + esc(formatSection(student.section)) + '</span></div>' +
         '<h2 style="margin:4px 0">' + esc(student.studentId) + ' · ' + esc(student.name) + '</h2></div>' +
         '<span class="badge ' + (rec && rec.status === 'completed' ? 'ok' : 'warn') + '">' + esc(cellLabel(rec)) + '</span>' +
       '</div>' +
@@ -433,7 +516,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
 
   function renderWeeklyView() {
     const cWeek = window.CSAICurriculum && CSAICurriculum.byWeek[selectedWeek];
-    const students = dashData.students || [];
+    const students = getSectionStudents();
     const qCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.quiz).length;
     const lCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.lab).length;
     const rCount = students.filter((s) => s.weeks[selectedWeek] && s.weeks[selectedWeek].partsDone.reflection).length;
@@ -451,7 +534,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
       return (
         '<div class="card">' +
           '<div class="toolbar">' +
-            '<div><b>' + esc(s.studentId) + ' · ' + esc(s.name) + '</b></div>' +
+            '<div><b>' + esc(s.studentId) + ' · ' + esc(s.name) + '</b> <span class="badge sec">' + esc(formatSection(s.section)) + '</span></div>' +
             '<span class="badge ' + badgeCls + '">' + esc(cellLabel(rec)) + '</span>' +
           '</div>' +
           (rec.status === 'not-started'
@@ -472,7 +555,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
         '</div>' +
       '</div>' +
       (cWeek ? '<div class="small" style="margin-top:6px"><b>ชิ้นงาน:</b> ' + esc(cWeek.artifact) + '</div>' : '') +
-      '<div class="workGrid">' + cards + '</div>';
+      '<div class="workGrid">' + (cards || '<div class="muted">ยังไม่มีรายชื่อในกลุ่มที่เลือก</div>') + '</div>';
 
     $('weekPick').onchange = (e) => {
       selectedWeek = Number(e.target.value);
@@ -482,7 +565,11 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
   }
 
   function renderExitsView() {
-    const items = (dashData.recentExitTickets || []).filter((it) => exitWeekFilter === 'all' || it.week === exitWeekFilter);
+    const items = (dashData.recentExitTickets || []).filter((it) => {
+      const matchSec = selectedSection === 'all' || normalizeSection(it.section) === selectedSection;
+      const matchW = exitWeekFilter === 'all' || it.week === exitWeekFilter;
+      return matchSec && matchW;
+    });
     const wOpts = ['<option value="all">ทุกสัปดาห์</option>'];
     for (let n = 1; n <= 15; n++) {
       wOpts.push('<option value="W' + n + '"' + (exitWeekFilter === 'W' + n ? ' selected' : '') + '>W' + n + '</option>');
@@ -491,7 +578,7 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     const listHtml = items.map((it) =>
       '<div class="card">' +
         '<div class="toolbar">' +
-          '<div><b>' + esc(it.week) + ' · ' + esc(it.studentId) + ' ' + esc(it.studentName) + '</b></div>' +
+          '<div><b>' + esc(it.week) + ' · ' + esc(it.studentId) + ' ' + esc(it.studentName) + '</b> <span class="badge sec">' + esc(formatSection(it.section)) + '</span></div>' +
           '<div><span class="badge ok">ความมั่นใจ ' + esc(it.confidence) + '/5</span> <span class="small">' + esc(formatTime(it.timestamp)) + '</span></div>' +
         '</div>' +
         '<div class="artItem"><b>1. สิ่งที่ทำได้แล้ว</b><p>' + esc(it.achieved) + '</p></div>' +
@@ -502,10 +589,10 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
 
     $('viewPanel').innerHTML =
       '<div class="toolbar">' +
-        '<div><b>Exit Tickets (สะท้อนคิด 3 ประโยคทั้งชั้นเรียน)</b><div class="small">แสดงล่าสุด ' + items.length + ' รายการ</div></div>' +
+        '<div><b>Exit Tickets (' + esc(selectedSection === 'all' ? 'ทุกกลุ่ม' : formatSection(selectedSection)) + ')</b><div class="small">แสดงล่าสุด ' + items.length + ' รายการ</div></div>' +
         '<label class="small" style="min-width:180px">กรองตามสัปดาห์<select id="exitWeekSelect">' + wOpts.join('') + '</select></label>' +
       '</div>' +
-      (listHtml || '<div class="muted" style="margin-top:12px">ยังไม่มีคำสะท้อนคิดที่ส่งเข้ามา</div>');
+      (listHtml || '<div class="muted" style="margin-top:12px">ยังไม่มีคำสะท้อนคิดที่ส่งเข้ามาในกลุ่มที่เลือก</div>');
 
     $('exitWeekSelect').onchange = (e) => { exitWeekFilter = e.target.value; renderExitsView(); };
   }
@@ -517,8 +604,8 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     for (let n = 1; n <= 15; n++) headers.push('W' + n);
     headers.push('LastUpdated');
     const rows = [headers.map(csvCell).join(',')];
-    (dashData.students || []).forEach((s) => {
-      const r = [s.studentId, s.name, s.section, s.completedWeeks + '/15', s.completedParts + '/45'];
+    getSectionStudents().forEach((s) => {
+      const r = [s.studentId, s.name, normalizeSection(s.section), s.completedWeeks + '/15', s.completedParts + '/45'];
       for (let n = 1; n <= 15; n++) r.push(cellLabel(s.weeks[n]));
       r.push(s.updatedAt || '');
       rows.push(r.map(csvCell).join(','));
@@ -527,7 +614,8 @@ dialog::backdrop{background:rgba(0,0,0,.74)}
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'csai2401_class_matrix.csv';
+    const suffix = selectedSection === 'all' ? 'all' : ('sec_' + selectedSection.replace(/[^a-zA-Z0-9_-]/g, ''));
+    a.download = 'csai2401_class_matrix_' + suffix + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
