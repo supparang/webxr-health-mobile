@@ -287,7 +287,9 @@ test('HTML pages, inline scripts, asset links, redirects, and manifest pass stat
   for (const page of ['learning-lab.html', 'index.html', 'teacher.html']) {
     const html = fs.readFileSync(path.join(dir, page), 'utf8');
     assert.equal(html.includes('CSABILegacy'), false, `Found CSABILegacy typo in ${page}`);
-    if (page === 'learning-lab.html' || html.includes('legacy-bridge.js')) {
+    if (page === 'learning-lab.html') {
+      assert.equal(html.includes('legacy-bridge.js'), false, 'learning-lab.html must not load legacy-bridge.js above student login');
+    } else if (html.includes('legacy-bridge.js')) {
       assert.ok(html.includes('legacy-bridge.css'), `${page} should load legacy-bridge.css`);
     }
 
