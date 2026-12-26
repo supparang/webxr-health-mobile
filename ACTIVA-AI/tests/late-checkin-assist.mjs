@@ -497,4 +497,149 @@ assert.equal(lateAudit.metadata?.hasEvidenceImage, true);
 assert(Boolean(lateAudit.metadata?.evidenceImageSha256));
 assert.equal(lateAudit.metadata?.evidenceImageData, undefined);
 
-console.log("ACTIVA-AI V1.0.17 Staff-Assisted Late Check-in (Hybrid + Image Evidence) tests passed");
+// 3. Self-Request + Organizer 1-Click Approve / Reject workflow
+const reqReason = "ติดงานสอน/คุมสอบ: วิชา CSAI2401 หมู่ 201 • เวลา/ห้อง 09.00–11.00 น. ห้อง 15401";
+const reqCreated = await api.request(
+  "/api/late-checkin-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId,
+      category: "TEACHING",
+      reason: reqReason,
+      evidenceImage: { dataUrl: tinyPngDataUrl, name: "t001-timetable.png" },
+    }),
+  },
+  "T001"
+);
+assert.equal(reqCreated.ok, true);
+assert.equal(reqCreated.request.status, "PENDING");
+assert.equal(reqCreated.request.category, "TEACHING");
+assert.equal(reqCreated.request.hasEvidenceImage, true);
+assert.equal(reqCreated.request.evidenceImageData, undefined);
+
+const reqId = reqCreated.request.id;
+
+// Duplicate pending request blocked
+await expectError(
+  "/api/late-checkin-requests",
+  { method: "POST", body: JSON.stringify({ activityId, category: "TEACHING", reason: reqReason }) },
+  "T001",
+  409,
+  "LATE_CHECKIN_REQUEST_ALREADY_PENDING"
+);
+
+// Privacy scoping: T002 cannot view T001's request or image
+const t002List = await api.request("/api/late-checkin-requests", { method: "GET" }, "T002");
+assert(!(t002List.requests || []).some((x) => x.id === reqId), "Unrelated participant must not see another user's late request");
+await expectError(
+  `/api/late-checkin-requests/${encodeURIComponent(reqId)}/evidence-image`,
+  { method: "GET" },
+  "T002",
+  403,
+  "EVIDENCE_IMAGE_FORBIDDEN"
+);
+
+// Organizer can view the pending request and attached schedule screenshot
+const orgList = await api.request(`/api/late-checkin-requests?activityId=${encodeURIComponent(activityId)}`, { method: "GET" }, "ORG001");
+const pendingForOrg = (orgList.requests || []).find((x) => x.id === reqId);
+assert(pendingForOrg && pendingForOrg.canDecide === true, "Organizer must see pending request with canDecide=true");
+const reqImg = await api.request(
+  `/api/late-checkin-requests/${encodeURIComponent(reqId)}/evidence-image`,
+  { method: "GET" },
+  "ORG001"
+);
+assert.equal(reqImg.ok, true);
+assert.equal(reqImg.name, "t001-timetable.png");
+
+// RBAC: Participant and Reviewer-only STAFF cannot approve
+await expectError(
+  `/api/late-checkin-requests/${encodeURIComponent(reqId)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "T001",
+  403,
+  "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"
+);
+await expectError(
+  `/api/late-checkin-requests/${encodeURIComponent(reqId)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "STF001",
+  403,
+  "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"
+);
+
+// Self-approval guard: Organizer cannot self-approve own late check-in request
+const orgSelfReq = await api.request(
+  "/api/late-checkin-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId,
+      category: "OFFICIAL_DUTY",
+      reason: "ติดประชุมด่วนของคณะกรรมการบริหารคณะ",
+    }),
+  },
+  "ORG001"
+);
+await expectError(
+  `/api/late-checkin-requests/${encodeURIComponent(orgSelfReq.request.id)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "ORG001",
+  409,
+  "SELF_APPROVAL_FORBIDDEN"
+);
+
+// Happy path: ORG001 approves T001's request -> AttendanceRecord created with copied image & LATE status
+const approved = await api.request(
+  `/api/late-checkin-requests/${encodeURIComponent(reqId)}/approve`,
+  { method: "POST", body: JSON.stringify({ note: "พบอาจารย์มาถึงห้องประชุมแล้ว" }) },
+  "ORG001"
+);
+assert.equal(approved.ok, true);
+assert.equal(approved.request.status, "APPROVED");
+assert.equal(approved.attendance.attendanceStatus, "LATE");
+assert.equal(approved.attendance.checkinMethod, "STAFF_ASSISTED_LATE");
+assert.equal(approved.attendance.checkinExceptionCategory, "TEACHING");
+assert.equal(approved.attendance.hasCheckinEvidenceImage, true);
+
+// Copied image is immediately viewable by Reviewer on the created AttendanceRecord
+const copiedImg = await api.request(
+  `/api/attendance/${encodeURIComponent(approved.attendance.id)}/evidence-image?source=checkin`,
+  { method: "GET" },
+  "STF001"
+);
+assert.equal(copiedImg.ok, true);
+assert.equal(copiedImg.name, "t001-timetable.png");
+
+// Reject path: T002 submits request -> ORG001 rejects -> no AttendanceRecord created
+const t002Req = await api.request(
+  "/api/late-checkin-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId,
+      category: "OTHER",
+      reason: "ขอเข้าประชุมช้าเนื่องจากธุระส่วนตัวนอกพื้นที่",
+    }),
+  },
+  "T002"
+);
+const rejected = await api.request(
+  `/api/late-checkin-requests/${encodeURIComponent(t002Req.request.id)}/reject`,
+  { method: "POST", body: JSON.stringify({ reason: "ไม่พบตัวจริงเข้าร่วมในห้องกิจกรรม" }) },
+  "ORG001"
+);
+assert.equal(rejected.ok, true);
+assert.equal(rejected.request.status, "REJECTED");
+assert.equal(rejected.request.decisionNote, "ไม่พบตัวจริงเข้าร่วมในห้องกิจกรรม");
+
+const attCheck = await api.request(`/api/attendance?activityId=${encodeURIComponent(activityId)}`, { method: "GET" }, "ADM001");
+assert(!(attCheck.attendance || []).some((x) => x.user?.employeeId === "T002"), "Rejected late request must not create AttendanceRecord");
+
+// Audit Trail records request, approval, and rejection
+const finalAudit = await api.request("/api/audit", { method: "GET" }, "ADM001");
+assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUESTED" && x.entityId === reqId));
+assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUEST_APPROVED" && x.entityId === reqId));
+assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUEST_REJECTED" && x.entityId === t002Req.request.id));
+
+console.log("ACTIVA-AI V1.0.18 Staff-Assisted & Self-Request Late Check-in tests passed");

@@ -127,6 +127,8 @@ model User {
   staffVerifications StaffVerification[]   @relation("StaffVerifier")
   humanReviews      HumanReview[]           @relation("HumanReviewer")
   participantResponses ParticipantResponse[] @relation("ParticipantResponseUser")
+  lateCheckinRequests         LateCheckinRequest[] @relation("LateCheckinRequestUser")
+  lateCheckinRequestsReviewed LateCheckinRequest[] @relation("LateCheckinRequestReviewer")
   personalQrCredentials PersonalQrCredential[] @relation("PersonalQrUser")
   groundTruthLabels        GroundTruthLabel[] @relation("GroundTruthReviewer")
   groundTruthAdjudications GroundTruthCase[]  @relation("GroundTruthAdjudicator")
@@ -193,6 +195,7 @@ model Activity {
   qrTokens         QrToken[]
   attendanceRecords AttendanceRecord[]
   guestParticipants GuestParticipant[]
+  lateCheckinRequests LateCheckinRequest[]
   assignmentsUpdatedAt DateTime?
   pilotClosedAt       DateTime?
   pilotClosedById     String?
@@ -399,6 +402,38 @@ model ParticipantResponse {
 
   @@index([attendanceId, submittedAt])
   @@index([userId, submittedAt])
+}
+
+enum LateCheckinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model LateCheckinRequest {
+  id                   String                   @id @default(cuid())
+  activityId           String
+  activity             Activity                 @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  userId               String
+  user                 User                     @relation("LateCheckinRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  category             String                   @default("OTHER")
+  reason               String
+  evidenceImageData    String?
+  evidenceImageMime    String?
+  evidenceImageName    String?
+  evidenceImageSha256  String?
+  status               LateCheckinRequestStatus @default(PENDING)
+  requestedAt          DateTime                 @default(now())
+  reviewedById         String?
+  reviewedBy           User?                    @relation("LateCheckinRequestReviewer", fields: [reviewedById], references: [id])
+  reviewedAt           DateTime?
+  decisionNote         String?
+  approvedAttendanceId String?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  @@index([activityId, status, requestedAt])
+  @@index([userId, activityId, status])
 }
 
 model GroundTruthLabel {
