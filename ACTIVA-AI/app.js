@@ -2590,7 +2590,7 @@
         '</div>'+
         '<div class="compact-reason"><b>เหตุผล/ข้อสังเกต:</b> '+esc(evidenceReasonText(reasons)||"ไม่มี")+'</div>'+
         (r.checkinExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-in มาสาย'+(r.checkinExceptionCategory?' ('+esc(checkinCategoryLabel(r.checkinExceptionCategory))+')':'')+':</b> '+esc(r.checkinExceptionReason)+(r.hasCheckinEvidenceImage?' • 📎 มีรูปหลักฐานแนบ':'')+'</div>':'')+
-        (r.checkoutExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-out กรณีพิเศษ:</b> '+esc(r.checkoutExceptionReason)+'</div>':'')+
+        (r.checkoutExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-out กรณีพิเศษ'+(r.checkoutExceptionCategory?' ('+esc(checkinCategoryLabel(r.checkoutExceptionCategory))+')':'')+':</b> '+esc(r.checkoutExceptionReason)+(r.hasCheckoutEvidenceImage?' • 📎 มีรูปหลักฐานแนบ':'')+'</div>':'')+
         (actionButtons?'<div class="actions compact-actions">'+
           '<button class="btn mini secondary dashManageBtn" data-id="'+r.id+'">จัดการรายการ</button>'+
           '<button class="btn mini primary dashEvalBtn" data-id="'+r.id+'" '+(!r.checkoutAt?'disabled title="รอ Check-out ก่อนประเมินหลักฐาน"':(r.staffVerification?"":"title=\"ยังไม่มีการยืนยันโดยเจ้าหน้าที่\""))+'>'+(!r.checkoutAt?'รอ Check-out':'ประเมินหลักฐาน')+'</button>'+
@@ -2656,10 +2656,11 @@
       btn.onclick=async()=>{
         const attId=btn.dataset.attendanceId;
         const reqId=btn.dataset.requestId;
+        const earlyCoId=btn.dataset.earlyCheckoutId;
         const source=btn.dataset.source||"checkin";
         const hostId=btn.dataset.host;
         const host=hostId?document.getElementById(hostId):null;
-        if((!attId&&!reqId)||!host) return;
+        if((!attId&&!reqId&&!earlyCoId)||!host) return;
         if(host.dataset.loaded==="1"){
           host.hidden=!host.hidden;
           return;
@@ -2668,9 +2669,11 @@
         const orig=btn.textContent;
         btn.textContent="กำลังโหลดรูปหลักฐาน…";
         try{
-          const endpoint=reqId
-            ? "/api/late-checkin-requests/"+encodeURIComponent(reqId)+"/evidence-image"
-            : "/api/attendance/"+encodeURIComponent(attId)+"/evidence-image?source="+encodeURIComponent(source);
+          const endpoint=earlyCoId
+            ? "/api/early-checkout-requests/"+encodeURIComponent(earlyCoId)+"/evidence-image"
+            : (reqId
+              ? "/api/late-checkin-requests/"+encodeURIComponent(reqId)+"/evidence-image"
+              : "/api/attendance/"+encodeURIComponent(attId)+"/evidence-image?source="+encodeURIComponent(source));
           const img=await api(endpoint);
           host.innerHTML=
             '<div style="margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
@@ -2692,7 +2695,7 @@
   }
 
   function lateRequestStatusBadge(status) {
-    if(status==="APPROVED") return '<span class="status s-ok">อนุมัติรับเข้างานแล้ว</span>';
+    if(status==="APPROVED") return '<span class="status s-ok">อนุมัติแล้ว</span>';
     if(status==="REJECTED") return '<span class="status s-bad">ไม่อนุมัติ</span>';
     return '<span class="status s-warn">รอผู้จัดอนุมัติ</span>';
   }
@@ -2727,6 +2730,36 @@
       '</div>';
   }
 
+  function earlyCheckoutApprovalPanel(requests) {
+    const actionable=(requests||[]).filter(r=>r.canDecide);
+    const pending=(requests||[]).filter(r=>r.status==="PENDING"&&(can("ADMIN")||r.canDecide));
+    if(!actionable.length && !pending.length) return "";
+    const list=actionable.length?actionable:pending;
+    return '<div class="panel" id="earlyCheckoutApprovalPanel"><div class="section-head"><div><h2>📋 คำขอ Check-out กรณีพิเศษรออนุมัติ ('+list.length+' รายการ)</h2>'+
+      '<p class="muted">อาจารย์/ผู้เข้าร่วมแจ้งออกก่อนเวลาหรือติดภารกิจ — เมื่ออนุมัติ ระบบจะบันทึกเวลาออกตามเวลาที่แจ้งขอออกจริง (ไม่เพิ่มเวลาเกินจริง) และส่งเข้าคิว Human Review</p></div></div>'+
+      list.map(req=>{
+        const hostId="earlyCoImgHost-"+esc(req.id);
+        return '<div class="alert warn" style="margin-bottom:10px">'+
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
+            '<div><b>'+esc((req.user?.employeeId||"")+" • "+(req.user?.name||""))+'</b> — '+esc(req.activity?.title||"กิจกรรม")+'</div>'+
+            lateRequestStatusBadge(req.status)+
+          '</div>'+
+          '<div style="margin-top:6px"><b>ประเภท:</b> '+esc(checkinCategoryLabel(req.category))+' • <small>แจ้งขอออกเมื่อ '+esc(fmt(req.requestedAt))+'</small></div>'+
+          '<div style="margin-top:4px"><b>เหตุผล/อ้างอิง:</b> '+esc(req.reason||"")+'</div>'+
+          (req.hasEvidenceImage
+            ? '<div style="margin-top:6px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-early-checkout-id="'+esc(req.id)+'" data-host="'+hostId+'">📎 ดูรูปหลักฐานแนบ</button><div id="'+hostId+'" hidden></div></div>'
+            : '')+
+          (req.canDecide
+            ? '<div class="actions" style="margin-top:10px">'+
+                '<button type="button" class="btn ok approveEarlyCoBtn" data-id="'+esc(req.id)+'">✓ อนุมัติ (บันทึกเวลาออก)</button>'+
+                '<button type="button" class="btn bad rejectEarlyCoBtn" data-id="'+esc(req.id)+'">✕ ปฏิเสธ</button>'+
+              '</div><div id="earlyCoActionMsg-'+esc(req.id)+'"></div>'
+            : '')+
+        '</div>';
+      }).join("")+
+      '</div>';
+  }
+
   function myLateRequestsHtml(requests) {
     const mine=(requests||[]).filter(r=>r.userId===session?.id || r.user?.employeeId===session?.employeeId);
     if(!mine.length) return "";
@@ -2739,6 +2772,22 @@
           (req.status==="APPROVED"?'<div style="margin-top:4px"><small><b>ขั้นตอนต่อไป:</b> เข้าร่วมกิจกรรมและสแกน <b>Check-out QR</b> ตอนเลิกงานตามปกติ</small></div>':'')+
           (req.status==="REJECTED"&&req.decisionNote?'<div style="margin-top:4px"><small><b>เหตุผลที่ไม่อนุมัติ:</b> '+esc(req.decisionNote)+'</small></div>':'')+
           (req.hasEvidenceImage?'<div style="margin-top:6px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-request-id="'+esc(req.id)+'" data-host="'+hostId+'">📎 ดูรูปที่แนบไว้</button><div id="'+hostId+'" hidden></div></div>':'')+
+        '</div>';
+      }).join("")+'</div>';
+  }
+
+  function myEarlyCheckoutRequestsHtml(requests) {
+    const mine=(requests||[]).filter(r=>r.userId===session?.id || r.user?.employeeId===session?.employeeId);
+    if(!mine.length) return "";
+    return '<div style="margin-top:12px"><b>คำขอ Check-out กรณีพิเศษของฉัน</b>'+
+      mine.slice(0,5).map(req=>{
+        const hostId="myEarlyCoImg-"+esc(req.id);
+        return '<div class="alert '+(req.status==="APPROVED"?"ok":(req.status==="REJECTED"?"bad":"warn"))+'" style="margin-top:6px">'+
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(req.activity?.title||"กิจกรรม")+'</b>'+lateRequestStatusBadge(req.status)+'</div>'+
+          '<div style="margin-top:4px"><small>'+esc(checkinCategoryLabel(req.category))+' • แจ้งออกเมื่อ '+esc(fmt(req.requestedAt))+'</small><br>'+esc(req.reason||"")+'</div>'+
+          (req.status==="APPROVED"?'<div style="margin-top:4px"><small>ผู้จัดอนุมัติและบันทึกเวลาออกแล้ว • รายการถูกส่งเข้าคิว Human Review</small></div>':'')+
+          (req.status==="REJECTED"&&req.decisionNote?'<div style="margin-top:4px"><small><b>เหตุผลที่ไม่อนุมัติ:</b> '+esc(req.decisionNote)+'</small></div>':'')+
+          (req.hasEvidenceImage?'<div style="margin-top:6px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-early-checkout-id="'+esc(req.id)+'" data-host="'+hostId+'">📎 ดูรูปที่แนบไว้</button><div id="'+hostId+'" hidden></div></div>':'')+
         '</div>';
       }).join("")+'</div>';
   }
@@ -2772,11 +2821,12 @@
 
   async function renderAttendance(v) {
     showLoading(v);
-    const [activities, users, rows, lateRequests] = await Promise.all([
+    const [activities, users, rows, lateRequests, earlyCheckoutRequests] = await Promise.all([
       loadActivities(),
       loadUsers(),
       loadAttendance(),
-      api("/api/late-checkin-requests").then(x => x.requests || []).catch(() => [])
+      api("/api/late-checkin-requests").then(x => x.requests || []).catch(() => []),
+      api("/api/early-checkout-requests").then(x => x.requests || []).catch(() => [])
     ]);
     const activeUsers = users.filter(u => u.status === "ACTIVE");
     const currentAttendanceUser = activeUsers.find(u =>
@@ -2786,6 +2836,7 @@
     const showLateAssist = can("ADMIN") || canManageActivities();
     const responsePhotos = new Map();
     let selfLatePhotoPayload = null;
+    let selfEarlyCoPhotoPayload = null;
     let assistPhotoPayload = null;
     let qrScanner = null;
     let scannerBusy = false;
@@ -2794,6 +2845,7 @@
 
     v.innerHTML =
       lateCheckinApprovalPanel(lateRequests)+
+      earlyCheckoutApprovalPanel(earlyCheckoutRequests)+
       participantResponsePanel(rows)+
       '<div class="split"><div class="panel"><h2>Check-in</h2>'+
       '<div class="field"><label>กิจกรรม</label><select id="ciAct">'+activities.map(a => '<option value="'+a.id+'">'+esc(activityChoiceLabel(a))+'</option>').join("")+'</select></div>'+
@@ -2897,8 +2949,36 @@
       '</div>'+
       '<div class="field token-fallback" id="coTokenField" hidden style="margin-top:10px"><label>Dynamic Check-out QR Token</label><textarea id="coToken" placeholder="วาง CHECKOUT token"></textarea>'+
         '<div class="actions"><button class="btn secondary" id="coBtn">ยืนยัน Check-out จาก Token</button></div></div>'+
-      '<div class="hint">Check-out ปกติเป็นหลักฐานส่วนบุคคล ต้องใช้ Dynamic CHECKOUT QR ของตนเอง ณ จุดกิจกรรม หากสแกนไม่ได้จริง ผู้จัดกิจกรรมหลัก/ผู้จัดร่วม/ผู้ดูแลระบบจึงใช้ “Check-out กรณีพิเศษ” พร้อมเหตุผล ส่วน Reviewer มีหน้าที่ตรวจหลักฐานและห้ามยืนยันรายการของตนเอง</div>'+
-      '<div id="coMsg"></div></div></div>'+
+      '<div class="hint">Check-out ปกติเป็นหลักฐานส่วนบุคคล ต้องใช้ Dynamic CHECKOUT QR ของตนเอง ณ จุดกิจกรรม หากต้องออกก่อนเวลาเพราะติดสอน/ภารกิจ สามารถส่งคำขอ Check-out กรณีพิเศษด้านล่างให้ผู้จัดอนุมัติได้ ส่วน Reviewer มีหน้าที่ตรวจหลักฐานและห้ามยืนยันรายการของตนเอง</div>'+
+      '<div id="coMsg"></div>'+
+      '<details id="selfEarlyCheckoutPanel" class="attendance-compact" style="margin-top:14px">'+
+        '<summary><b>🙋 ส่งคำขอ Check-out กรณีพิเศษ (ออกก่อนเวลา / ติดงานสอน / ลืมสแกน)</b></summary>'+
+        '<div class="compact-detail">'+
+          '<div class="field"><label>ประเภทเหตุผลออกก่อนเวลา (1 คลิก)</label><select id="coReqCategory">'+
+            '<option value="TEACHING">ติดงานสอน / คุมสอบ (ไม่ต้องใช้เลขที่หนังสือ)</option>'+
+            '<option value="OFFICIAL_DUTY">ติดภารกิจราชการ / ประชุมซ้อน</option>'+
+            '<option value="EXTERNAL_REPRESENTATION">ปฏิบัติงานนอกสถานที่ / นิเทศนักศึกษา</option>'+
+            '<option value="OTHER">เหตุจำเป็นอื่น / ลืมสแกน Check-out</option>'+
+          '</select></div>'+
+          '<div id="coReqTeachFields" class="form-grid" style="margin-top:10px">'+
+            '<div class="field"><label>รหัสวิชา / หมู่เรียน</label><input id="coReqTeachCourse" placeholder="เช่น CSAI2401 หมู่ 201"></div>'+
+            '<div class="field"><label>ช่วงเวลาสอน / ห้องเรียน</label><input id="coReqTeachTime" placeholder="เช่น 13.00–15.00 น. ห้อง 15302"></div>'+
+          '</div>'+
+          '<div class="field" style="margin-top:10px"><label id="coReqReasonLabel">หมายเหตุเพิ่มเติม (ไม่บังคับ หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว)</label>'+
+            '<textarea id="coReqReason" placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดส่งคำขอได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่"></textarea>'+
+          '</div>'+
+          '<div class="field" style="margin-top:10px"><label>📎 แนบรูปหลักฐานจากมือถือ (ไม่บังคับ — เช่น แคปตารางสอน)</label>'+
+            '<input id="coReqPhoto" type="file" accept="image/jpeg,image/png,image/webp">'+
+            '<small class="muted">ระบบย่อขนาดรูปอัตโนมัติในเบราว์เซอร์ เปิดดูได้เฉพาะผู้จัด/ผู้ตรวจสอบ/แอดมิน และไม่ส่งออกในข้อมูลวิจัย (PDPA)</small>'+
+            '<div id="coReqPhotoPreview" style="margin-top:6px"></div>'+
+          '</div>'+
+          '<div class="actions"><button class="btn primary" id="submitEarlyCheckoutReqBtn">ส่งคำขอ Check-out กรณีพิเศษ (รอผู้จัดยืนยัน)</button></div>'+
+          '<div class="hint">ใช้ได้กับรายการ Check-in ของตนเองที่ยังไม่ได้ Check-out เมื่ออยู่นอกช่วงเปิด Check-out QR • เมื่อผู้จัดอนุมัติ ระบบจะบันทึกเวลาออกตามเวลาที่ท่านกดส่งคำขอจริงและส่งเข้าคิว Human Review</div>'+
+          '<div id="coReqMsg"></div>'+
+          myEarlyCheckoutRequestsHtml(earlyCheckoutRequests)+
+        '</div>'+
+      '</details>'+
+      '</div></div>'+
       ((()=>{const seen=new Set();let dup=0;for(const r of rows){const k=(r.guestParticipantId||r.user?.id||r.userId)+"|"+(r.activity?.id||r.activityId);if(seen.has(k))dup++;else seen.add(k);}return dup>0&&can("ADMIN","STAFF")?'<div class="alert warn"><b>พบรายการซ้ำจากข้อมูล Demo เก่า '+dup+' รายการ</b><br>เลือกแถวที่ผิดจากรายการด้านบน แล้วกด “ยกเลิกรายการผิด” ระบบจะเก็บ Audit Trail ไว้</div>':'';})())+
       '<div class="panel"><div id="attendanceDashboard"></div></div>';
 
@@ -2995,6 +3075,163 @@
         btn.disabled=false;
       }
     });
+
+    v.querySelectorAll(".approveEarlyCoBtn").forEach(btn=>btn.onclick=async()=>{
+      const id=btn.dataset.id;
+      const msg=document.getElementById("earlyCoActionMsg-"+id);
+      btn.disabled=true;
+      const orig=btn.textContent;
+      btn.textContent="กำลังอนุมัติ…";
+      try{
+        const res=await api("/api/early-checkout-requests/"+encodeURIComponent(id)+"/approve",{
+          method:"POST",
+          body:JSON.stringify({note:"ผู้จัดกิจกรรมยืนยันการ Check-out กรณีพิเศษ"})
+        });
+        const earlyNote=res.attendance?.attendanceStatus==="EARLY_LEAVE" ? " (ออกก่อนเวลา)" : "";
+        if(msg) msg.innerHTML='<div class="alert ok"><b>อนุมัติ Check-out กรณีพิเศษแล้ว</b> • บันทึกเวลาออก '+esc(fmt(res.attendance?.checkoutAt))+earlyNote+'</div>';
+        setTimeout(()=>renderAttendance(v),550);
+      }catch(e){
+        if(msg){
+          if(e?.message==="SELF_APPROVAL_FORBIDDEN") msg.innerHTML='<div class="alert bad">ไม่สามารถอนุมัติคำขอของตนเองได้ กรุณาให้ผู้จัดร่วมหรือผู้ดูแลระบบเป็นผู้ยืนยัน</div>';
+          else if(e?.message==="ALREADY_CHECKED_OUT") msg.innerHTML='<div class="alert ok">รายการนี้บันทึก Check-out ไปแล้ว</div>';
+          else msg.innerHTML=errorBox(e);
+        }
+        btn.disabled=false; btn.textContent=orig;
+      }
+    });
+
+    v.querySelectorAll(".rejectEarlyCoBtn").forEach(btn=>btn.onclick=async()=>{
+      const id=btn.dataset.id;
+      const msg=document.getElementById("earlyCoActionMsg-"+id);
+      const reason=prompt("ระบุเหตุผลที่ไม่อนุมัติคำขอ Check-out กรณีพิเศษ (อย่างน้อย 5 ตัวอักษร) เช่น ยังอยู่ในช่วงเวลาเปิด QR ปกติ");
+      if(reason===null) return;
+      if(reason.trim().length<5){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร</div>';
+        return;
+      }
+      btn.disabled=true;
+      try{
+        await api("/api/early-checkout-requests/"+encodeURIComponent(id)+"/reject",{
+          method:"POST",
+          body:JSON.stringify({reason:reason.trim()})
+        });
+        if(msg) msg.innerHTML='<div class="alert ok">บันทึกไม่อนุมัติคำขอแล้ว</div>';
+        setTimeout(()=>renderAttendance(v),550);
+      }catch(e){
+        if(msg) msg.innerHTML=errorBox(e);
+        btn.disabled=false;
+      }
+    });
+
+    const coReqCategory=document.getElementById("coReqCategory");
+    const syncSelfEarlyCoCategoryFields=()=>{
+      const cat=coReqCategory?.value||"TEACHING";
+      const teachFields=document.getElementById("coReqTeachFields");
+      const label=document.getElementById("coReqReasonLabel");
+      const reasonEl=document.getElementById("coReqReason");
+      if(teachFields) teachFields.hidden=cat!=="TEACHING";
+      if(cat==="TEACHING"){
+        if(label) label.textContent="หมายเหตุเพิ่มเติม (ไม่บังคับ หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว)";
+        if(reasonEl) reasonEl.placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดส่งคำขอได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่";
+      }else if(cat==="OFFICIAL_DUTY"){
+        if(label) label.innerHTML='รายละเอียดภารกิจราชการ / ประชุมซ้อน <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น ประชุมคณะกรรมการ... หรือเลขที่หนังสือ/คำสั่ง (อย่างน้อย 10 ตัวอักษร)";
+      }else if(cat==="EXTERNAL_REPRESENTATION"){
+        if(label) label.innerHTML='สถานที่ / ภารกิจนอกสถานที่ <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น นิเทศนักศึกษาฝึกประสบการณ์ที่... เวลา ... (อย่างน้อย 10 ตัวอักษร)";
+      }else{
+        if(label) label.innerHTML='เหตุผลที่ออกก่อนเวลา / ลืมสแกน Check-out <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร";
+      }
+    };
+    coReqCategory?.addEventListener("change",syncSelfEarlyCoCategoryFields);
+    syncSelfEarlyCoCategoryFields();
+
+    const coReqPhoto=document.getElementById("coReqPhoto");
+    if(coReqPhoto) coReqPhoto.onchange=async()=>{
+      const preview=document.getElementById("coReqPhotoPreview");
+      const file=coReqPhoto.files?.[0];
+      if(!file){ selfEarlyCoPhotoPayload=null; if(preview) preview.innerHTML=""; return; }
+      if(preview) preview.innerHTML='<span class="muted">กำลังย่อขนาดรูปภาพ…</span>';
+      try{
+        const compressed=await compressEvidenceImageFile(file);
+        selfEarlyCoPhotoPayload={dataUrl:compressed.dataUrl,name:compressed.name};
+        if(preview){
+          preview.innerHTML=
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+
+              '<img src="'+esc(compressed.dataUrl)+'" alt="ตัวอย่างรูปแนบ" style="max-height:84px;border-radius:6px;border:1px solid #cbd5e1">'+
+              '<span class="muted">'+esc(compressed.name)+' ('+Math.max(1,Math.round(compressed.bytes/1024))+' KB)</span>'+
+              '<button type="button" class="btn secondary mini" id="clearSelfCoPhotoBtn">ลบรูป</button>'+
+            '</div>';
+          document.getElementById("clearSelfCoPhotoBtn").onclick=()=>{
+            selfEarlyCoPhotoPayload=null; coReqPhoto.value=""; preview.innerHTML="";
+          };
+        }
+      }catch(e){
+        selfEarlyCoPhotoPayload=null; coReqPhoto.value="";
+        if(preview) preview.innerHTML='<div class="alert warn">'+esc(e?.message||"แนบรูปไม่สำเร็จ")+'</div>';
+      }
+    };
+
+    const submitEarlyCheckoutReqBtn=document.getElementById("submitEarlyCheckoutReqBtn");
+    if(submitEarlyCheckoutReqBtn) submitEarlyCheckoutReqBtn.onclick=async()=>{
+      const attendanceId=document.getElementById("coRecord")?.value;
+      const category=document.getElementById("coReqCategory")?.value||"OTHER";
+      const teachCourse=String(document.getElementById("coReqTeachCourse")?.value||"").trim();
+      const teachTime=String(document.getElementById("coReqTeachTime")?.value||"").trim();
+      const freeReason=String(document.getElementById("coReqReason")?.value||"").trim();
+      let reason=freeReason;
+      if(category==="TEACHING"){
+        const parts=[];
+        if(teachCourse) parts.push("วิชา "+teachCourse);
+        if(teachTime) parts.push("เวลา/ห้อง "+teachTime);
+        if(freeReason) parts.push(freeReason);
+        if(parts.length) reason="ติดงานสอน/คุมสอบ: "+parts.join(" • ");
+      }
+      const msg=document.getElementById("coReqMsg");
+      if(!attendanceId){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาเลือกรายการ Check-in ของท่านด้านบนก่อนส่งคำขอ</div>';
+        return;
+      }
+      if(reason.length<10){
+        if(msg){
+          msg.innerHTML='<div class="alert warn">'+
+            (category==="TEACHING"
+              ? 'กรุณากรอกรหัสวิชา/หมู่เรียน และเวลาสอน หรือระบุรายละเอียดอย่างน้อย 10 ตัวอักษร'
+              : 'กรุณาระบุเหตุผลที่ออกก่อนเวลา/ลืมสแกนอย่างน้อย 10 ตัวอักษร')+
+            '</div>';
+        }
+        return;
+      }
+      submitEarlyCheckoutReqBtn.disabled=true;
+      try{
+        const payload={attendanceId,category,reason};
+        if(selfEarlyCoPhotoPayload) payload.evidenceImage=selfEarlyCoPhotoPayload;
+        await api("/api/early-checkout-requests",{
+          method:"POST",
+          body:JSON.stringify(payload)
+        });
+        if(msg){
+          msg.innerHTML='<div class="alert ok"><b>ส่งคำขอ Check-out กรณีพิเศษแล้ว</b><br>ระบบบันทึกเวลาที่แจ้งขอออกไว้แล้ว กรุณารอผู้จัดกิจกรรมกดยืนยัน (เวลาออกจะยึดตามเวลาที่ท่านกดส่งคำขอจริง)</div>';
+        }
+        setTimeout(()=>renderAttendance(v),650);
+      }catch(e){
+        if(!msg) return;
+        if(e?.message==="QR_CHECKOUT_STILL_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ขณะนี้เปิดให้สแกน Check-out QR ปกติอยู่แล้ว</b><br>เปิดถึง '+esc(fmt(e.data?.checkoutCloseAt))+' กรุณาสแกน Dynamic Check-out QR ด้านบนได้เลย</div>';
+        }else if(e?.message==="EARLY_CHECKOUT_REQUEST_ALREADY_PENDING"){
+          msg.innerHTML='<div class="alert warn">ท่านมีคำขอ Check-out กรณีพิเศษสำหรับรายการนี้ที่รออนุมัติอยู่แล้ว กรุณารอผู้จัดกิจกรรมกดยืนยัน</div>';
+        }else if(e?.message==="ALREADY_CHECKED_OUT"){
+          msg.innerHTML='<div class="alert ok">รายการนี้ Check-out เรียบร้อยแล้ว ไม่ต้องส่งคำขอซ้ำ</div>';
+        }else if(e?.message==="CHECKOUT_SELF_ONLY"){
+          msg.innerHTML='<div class="alert bad">สามารถส่งคำขอ Check-out กรณีพิเศษได้เฉพาะรายการของตนเองเท่านั้น</div>';
+        }else{
+          msg.innerHTML=errorBox(e);
+        }
+      }finally{
+        if(document.body.contains(submitEarlyCheckoutReqBtn)) syncRecordActions();
+      }
+    };
 
     const ciReqCategory=document.getElementById("ciReqCategory");
     const syncSelfLateCategoryFields=()=>{
@@ -3611,9 +3848,9 @@
         }else if(e?.message==="CHECKOUT_QR_ACTIVITY_MISMATCH"){
           msg.innerHTML='<div class="alert bad"><b>QR เป็นคนละกิจกรรม</b><br>เลือก/สแกน Check-out QR ของกิจกรรมเดียวกับรายการนี้</div>';
         }else if(e?.message==="QR_CHECKOUT_NOT_OPEN"){
-          msg.innerHTML='<div class="alert warn"><b>ยังไม่ถึงเวลา Check-out</b><br>เปิด '+esc(fmt(e.data?.checkoutOpenAt))+' ถึง '+esc(fmt(e.data?.checkoutCloseAt))+'</div>';
+          msg.innerHTML='<div class="alert warn"><b>ยังไม่ถึงเวลา Check-out QR ปกติ</b><br>เปิด '+esc(fmt(e.data?.checkoutOpenAt))+' ถึง '+esc(fmt(e.data?.checkoutCloseAt))+' • หากต้องออกก่อนเวลาเพราะติดภารกิจ ให้เปิดเมนู <b>“🙋 ส่งคำขอ Check-out กรณีพิเศษ”</b> ด้านล่าง</div>';
         }else if(e?.message==="QR_CHECKOUT_CLOSED"){
-          msg.innerHTML='<div class="alert bad"><b>หมดเวลา Check-out แล้ว</b><br>หากมีเหตุจำเป็นให้เจ้าหน้าที่ใช้ Check-out กรณีพิเศษพร้อมเหตุผล</div>';
+          msg.innerHTML='<div class="alert bad"><b>หมดเวลา Check-out QR แล้ว</b><br>หากติดภารกิจหรือลืมสแกน ให้เปิดเมนู <b>“🙋 ส่งคำขอ Check-out กรณีพิเศษ”</b> ด้านล่างเพื่อให้ผู้จัดยืนยัน</div>';
         }else if(["INVALID_OR_EXPIRED_DEMO_QR","EXPIRED_TOKEN","TOKEN_EXPIRED"].includes(e?.message)){
           msg.innerHTML='<div class="alert warn"><b>Check-out QR หมดอายุ</b><br>สแกน Dynamic Check-out QR ใบล่าสุดอีกครั้ง</div>';
         }else{
@@ -3631,6 +3868,14 @@
       const staff=document.getElementById("staffBtn");
       const voidBtn=document.getElementById("voidBtn");
       const co=document.getElementById("coBtn");
+      const coReqBtn=document.getElementById("submitEarlyCheckoutReqBtn");
+      const coReqInputs=[
+        document.getElementById("coReqCategory"),
+        document.getElementById("coReqTeachCourse"),
+        document.getElementById("coReqTeachTime"),
+        document.getElementById("coReqReason"),
+        document.getElementById("coReqPhoto")
+      ].filter(Boolean);
       const lockMsg=document.getElementById("recordLockMsg");
       if(!select)return;
       const selected=rows.find(r=>r.id===select.value);
@@ -3673,6 +3918,21 @@
         co.disabled=immutableClosed||!selected||done||!isSelf;
         co.title=immutableClosed?"กิจกรรมปิดแบบ Immutable แล้ว":(!isSelf?"ยืนยัน Check-out จาก Token ได้เฉพาะตนเอง":"");
       }
+      const disableSelfEarlyCo=immutableClosed||!selected||done||!isSelf;
+      if(coReqBtn){
+        coReqBtn.disabled=disableSelfEarlyCo;
+        coReqBtn.textContent=immutableClosed
+          ? "กิจกรรมปิดแล้ว • ส่งคำขอไม่ได้"
+          : (done
+            ? "Check-out แล้ว"
+            : (!isSelf ? "ส่งคำขอได้เฉพาะรายการของตนเอง" : "ส่งคำขอ Check-out กรณีพิเศษ (รอผู้จัดยืนยัน)"));
+        coReqBtn.title=immutableClosed
+          ? "กิจกรรมปิดแบบ Immutable แล้ว"
+          : (done
+            ? "รายการนี้ Check-out เรียบร้อยแล้ว"
+            : (!isSelf ? "ส่งคำขอ Check-out กรณีพิเศษได้เฉพาะ Attendance ของตนเอง" : ""));
+      }
+      coReqInputs.forEach(el=>{ el.disabled=disableSelfEarlyCo; });
 
       // Assisted checkout is operational work: Owner / Co-organizer / ADMIN only.
       if(assist){
@@ -4287,7 +4547,11 @@
         ? '<div><b>หลักฐานภาพประกอบ (Check-in)</b> — <button type="button" class="btn secondary mini viewEvidenceImageBtn" data-attendance-id="'+esc(r.id)+'" data-source="checkin" data-host="reviewCheckinImgHost">📎 ดูรูปหลักฐานแนบ</button><div id="reviewCheckinImgHost" hidden></div></div>'
         : '')+
       '<div><b>เวลาออก</b> — '+fmt(r.checkoutAt)+'</div><div><b>วิธี Check-out</b> — '+esc(r.checkoutMethod||"—")+' / QR '+(r.checkoutQrValid?"✓":"✕")+'</div>'+
+      (r.checkoutExceptionCategory?'<div><b>ประเภทเหตุผล Check-out กรณีพิเศษ</b> — '+esc(checkinCategoryLabel(r.checkoutExceptionCategory))+'</div>':'')+
       (r.checkoutExceptionReason?'<div><b>เหตุผล Check-out กรณีพิเศษ</b> — '+esc(r.checkoutExceptionReason)+'</div>':'')+
+      (r.hasCheckoutEvidenceImage
+        ? '<div><b>หลักฐานภาพประกอบ (Check-out)</b> — <button type="button" class="btn secondary mini viewEvidenceImageBtn" data-attendance-id="'+esc(r.id)+'" data-source="checkout" data-host="reviewCheckoutImgHost">📎 ดูรูปหลักฐานแนบ (Check-out)</button><div id="reviewCheckoutImgHost" hidden></div></div>'
+        : '')+
       '<div><b>Reviewer ยืนยัน</b> — '+(r.staffVerification?fmt(r.staffVerification.verifiedAt):"ไม่มี")+'</div>'+
       '<div><b>ข้อที่ต้องตรวจ</b> — '+esc(evidenceReasonText(blockers)||"ไม่มี")+'</div></div>'+
       (requestState.active&&requestState.source==="EVIDENCE_UPDATE"
@@ -4992,7 +5256,10 @@
       STAFF_ASSISTED_LATE_CHECKIN:"บันทึก Check-in มาสาย (เจ้าหน้าที่ช่วย)",
       LATE_CHECKIN_REQUESTED:"ส่งคำขอ Check-in มาสายด้วยตนเอง",
       LATE_CHECKIN_REQUEST_APPROVED:"อนุมัติคำขอ Check-in มาสาย",
-      LATE_CHECKIN_REQUEST_REJECTED:"ไม่อนุมัติคำขอ Check-in มาสาย"
+      LATE_CHECKIN_REQUEST_REJECTED:"ไม่อนุมัติคำขอ Check-in มาสาย",
+      EARLY_CHECKOUT_REQUESTED:"ส่งคำขอ Check-out กรณีพิเศษ",
+      EARLY_CHECKOUT_REQUEST_APPROVED:"อนุมัติคำขอ Check-out กรณีพิเศษ",
+      EARLY_CHECKOUT_REQUEST_REJECTED:"ไม่อนุมัติคำขอ Check-out กรณีพิเศษ"
     };
     return map[code] || String(code || "ไม่ระบุ");
   }

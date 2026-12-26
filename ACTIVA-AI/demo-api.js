@@ -210,6 +210,7 @@
       reviews: [],
       participantResponses: [],
       lateCheckinRequests: [],
+      earlyCheckoutRequests: [],
       groundTruthLabels: [],
       groundTruthCases: [],
       models: [],
@@ -523,6 +524,7 @@
   function ensureParticipantResponseState(data) {
     if(!Array.isArray(data.participantResponses)) data.participantResponses=[];
     if(!Array.isArray(data.lateCheckinRequests)) data.lateCheckinRequests=[];
+    if(!Array.isArray(data.earlyCheckoutRequests)) data.earlyCheckoutRequests=[];
     return data;
   }
 
@@ -876,11 +878,12 @@
 
   function hydrateAttendance(r) {
     const d = durationInfo(r);
-    const {checkinEvidenceImageData,...rest}=r;
+    const {checkinEvidenceImageData,checkoutEvidenceImageData,...rest}=r;
     const latestPr=(state.participantResponses||[]).filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)))[0]||null;
     return {
       ...rest,
       hasCheckinEvidenceImage:Boolean(checkinEvidenceImageData),
+      hasCheckoutEvidenceImage:Boolean(checkoutEvidenceImageData),
       durationMinutes:d.minutes,
       attendancePercentage:d.percentage,
       user:userPublic(actor(r.userId)),
@@ -1466,7 +1469,7 @@
     m = p.match(/^\/api\/attendance\/([^/]+)\/evidence-image$/);
     if (m && method==="GET") {
       const source=String(url.searchParams.get("source")||"checkin").trim().toLowerCase();
-      if(!["checkin","response"].includes(source)) err("INVALID_EVIDENCE_IMAGE_SOURCE",400);
+      if(!["checkin","checkout","response"].includes(source)) err("INVALID_EVIDENCE_IMAGE_SOURCE",400);
       const r=attendance(decodeURIComponent(m[1])); if(!r) err("ATTENDANCE_NOT_FOUND",404);
       const a=activity(r.activityId);
       const isOwner=r.userId===who.id;
@@ -1480,6 +1483,14 @@
           ok:true,source:"checkin",
           dataUrl:r.checkinEvidenceImageData,mime:r.checkinEvidenceImageMime,
           name:r.checkinEvidenceImageName,sha256:r.checkinEvidenceImageSha256
+        };
+      }
+      if(source==="checkout"){
+        if(!r.checkoutEvidenceImageData) err("EVIDENCE_IMAGE_NOT_FOUND",404);
+        return {
+          ok:true,source:"checkout",
+          dataUrl:r.checkoutEvidenceImageData,mime:r.checkoutEvidenceImageMime,
+          name:r.checkoutEvidenceImageName,sha256:r.checkoutEvidenceImageSha256
         };
       }
       const latestPr=(state.participantResponses||[]).filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)))[0]||null;
@@ -1668,6 +1679,167 @@
       });
       save();
       return {ok:true,request:hydrateLateCheckinRequest(item)};
+    }
+
+    function hydrateEarlyCheckoutRequest(item) {
+      const base=hydrateLateCheckinRequest(item);
+      const r=attendance(item.attendanceId);
+      return {
+        ...base,
+        attendance:r?{id:r.id,checkinAt:r.checkinAt,checkoutAt:r.checkoutAt,attendanceStatus:r.attendanceStatus}:null
+      };
+    }
+
+    if (p === "/api/early-checkout-requests" && method === "GET") {
+      const activityId=String(url.searchParams.get("activityId")||"").trim();
+      const status=String(url.searchParams.get("status")||"").trim().toUpperCase();
+      let rows=[...(state.earlyCheckoutRequests||[])];
+      if(activityId) rows=rows.filter(x=>x.activityId===activityId);
+      if(["PENDING","APPROVED","REJECTED"].includes(status)) rows=rows.filter(x=>x.status===status);
+      rows=rows.filter(item=>{
+        if(item.userId===who.id||who.role==="ADMIN") return true;
+        const a=activity(item.activityId);
+        if(!a) return false;
+        return canManageActivity(who,a)||(who.role==="STAFF"&&isActivityAssignment(who,a,"VERIFIER"));
+      });
+      const order={PENDING:0,APPROVED:1,REJECTED:2};
+      rows.sort((x,y)=>(order[x.status]??9)-(order[y.status]??9)||String(y.requestedAt).localeCompare(String(x.requestedAt)));
+      return {ok:true,requests:rows.map(hydrateEarlyCheckoutRequest)};
+    }
+
+    if (p === "/api/early-checkout-requests" && method === "POST") {
+      const attendanceId=String(b.attendanceId||"").trim();
+      if(!attendanceId) err("ATTENDANCE_ID_REQUIRED",400);
+      const r=attendance(attendanceId); if(!r) err("ATTENDANCE_NOT_FOUND",404);
+      if(r.userId!==who.id) err("CHECKOUT_SELF_ONLY",403);
+      const a=activity(r.activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      ensureDemoActivityMutable(a);
+      if(r.isVoided) err("ATTENDANCE_VOIDED",409);
+      if(!r.checkinAt) err("CHECKIN_REQUIRED",409);
+      if(r.checkoutAt) err("ALREADY_CHECKED_OUT",409);
+
+      const now=new Date();
+      const windowState=checkoutWindowState(a,now.getTime());
+      if(windowState.code==="QR_CHECKOUT_OPEN"){
+        const e=new Error("QR_CHECKOUT_STILL_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKOUT_STILL_OPEN",checkoutOpenAt:windowState.checkoutOpenAt,checkoutCloseAt:windowState.checkoutCloseAt};
+        throw e;
+      }
+
+      const category=normalizeCheckinExceptionCategory(b.category);
+      if(!category) err("INVALID_CHECKOUT_EXCEPTION_CATEGORY",400);
+      const reason=String(b.reason||"").trim();
+      if(reason.length<10) err("CHECKOUT_EXCEPTION_REASON_REQUIRED",400);
+      const parsedImage=parseDemoEvidenceImage(b.evidenceImage);
+      if(!parsedImage.ok) err(parsedImage.error,400);
+      const image=parsedImage.value;
+
+      const pending=(state.earlyCheckoutRequests||[]).find(x=>x.attendanceId===r.id&&x.status==="PENDING");
+      if(pending) err("EARLY_CHECKOUT_REQUEST_ALREADY_PENDING",409);
+
+      const created={
+        id:uid("DEMO-ECR"),attendanceId:r.id,activityId:a.id,userId:who.id,category,reason,
+        evidenceImageData:image?.dataUrl||null,evidenceImageMime:image?.mime||null,
+        evidenceImageName:image?.name||null,evidenceImageSha256:image?.sha256||null,
+        status:"PENDING",requestedAt:now.toISOString(),
+        reviewedById:null,reviewedAt:null,decisionNote:null
+      };
+      state.earlyCheckoutRequests.unshift(created);
+      audit(who.id,"EARLY_CHECKOUT_REQUESTED","EarlyCheckoutRequest",created.id,{
+        demo:true,attendanceId:r.id,activityId:a.id,userId:who.id,category,reason,
+        checkoutWindowState:windowState.code,
+        hasEvidenceImage:Boolean(image),evidenceImageSha256:image?.sha256||null
+      });
+      save();
+      return {ok:true,request:hydrateEarlyCheckoutRequest(created),windowState:windowState.code};
+    }
+
+    m = p.match(/^\/api\/early-checkout-requests\/([^/]+)\/evidence-image$/);
+    if (m && method==="GET") {
+      const item=(state.earlyCheckoutRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("EARLY_CHECKOUT_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId);
+      const isOwner=item.userId===who.id;
+      const isAdmin=who.role==="ADMIN";
+      const isOperator=Boolean(a&&canManageActivity(who,a));
+      const isReviewer=Boolean(a&&who.role==="STAFF"&&isActivityAssignment(who,a,"VERIFIER"));
+      if(!isOwner&&!isAdmin&&!isOperator&&!isReviewer) err("EVIDENCE_IMAGE_FORBIDDEN",403);
+      if(!item.evidenceImageData) err("EVIDENCE_IMAGE_NOT_FOUND",404);
+      return {
+        ok:true,dataUrl:item.evidenceImageData,mime:item.evidenceImageMime,
+        name:item.evidenceImageName,sha256:item.evidenceImageSha256
+      };
+    }
+
+    m = p.match(/^\/api\/early-checkout-requests\/([^/]+)\/approve$/);
+    if (m && method==="POST") {
+      const item=(state.earlyCheckoutRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("EARLY_CHECKOUT_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      if(item.userId===who.id&&who.role!=="ADMIN") err("SELF_APPROVAL_FORBIDDEN",409);
+      ensureDemoActivityMutable(a);
+      if(item.status!=="PENDING") err("EARLY_CHECKOUT_REQUEST_ALREADY_DECIDED",409);
+      const r=attendance(item.attendanceId);
+      if(!r||r.isVoided) err("ATTENDANCE_VOIDED",409);
+      if(!r.checkinAt) err("CHECKIN_REQUIRED",409);
+      if(r.checkoutAt) err("ALREADY_CHECKED_OUT",409);
+
+      const now=new Date();
+      const minMs=new Date(r.checkinAt).getTime();
+      const reqMs=new Date(item.requestedAt).getTime();
+      const checkoutAt=new Date(Math.max(minMs,Math.min(now.getTime(),reqMs)));
+      const windowState=checkoutWindowState(a,checkoutAt.getTime());
+      const nextStatus=windowState.code==="QR_CHECKOUT_NOT_OPEN"?"EARLY_LEAVE":"CHECKED_OUT";
+      const note=String(b.note||"").trim()||null;
+      const previousFinal=r.finalEvidenceStatus||null;
+
+      r.checkoutAt=checkoutAt.toISOString();
+      r.attendanceStatus=nextStatus;
+      r.checkoutQrValid=false;
+      r.checkoutMethod="STAFF_ASSISTED";
+      r.checkoutExceptionCategory=item.category;
+      r.checkoutExceptionReason=item.reason;
+      r.checkoutEvidenceImageData=item.evidenceImageData||null;
+      r.checkoutEvidenceImageMime=item.evidenceImageMime||null;
+      r.checkoutEvidenceImageName=item.evidenceImageName||null;
+      r.checkoutEvidenceImageSha256=item.evidenceImageSha256||null;
+      r.consistencyResult=null;
+      r.finalEvidenceStatus=null;
+
+      item.status="APPROVED";
+      item.reviewedById=who.id;
+      item.reviewedAt=now.toISOString();
+      item.decisionNote=note;
+      if(previousFinal) audit(who.id,"FINAL_DECISION_INVALIDATED","AttendanceRecord",r.id,{demo:true,previousFinal,reason:"EARLY_CHECKOUT_REQUEST_APPROVED"});
+      audit(who.id,"EARLY_CHECKOUT_REQUEST_APPROVED","EarlyCheckoutRequest",item.id,{
+        demo:true,attendanceId:r.id,activityId:a.id,userId:item.userId,category:item.category,
+        checkoutAt:r.checkoutAt,attendanceStatus:nextStatus,checkoutWindowState:windowState.code,note,
+        hasEvidenceImage:Boolean(item.evidenceImageData),evidenceImageSha256:item.evidenceImageSha256||null
+      });
+      save();
+      return {ok:true,request:hydrateEarlyCheckoutRequest(item),attendance:hydrateAttendance(r),windowState:windowState.code};
+    }
+
+    m = p.match(/^\/api\/early-checkout-requests\/([^/]+)\/reject$/);
+    if (m && method==="POST") {
+      const item=(state.earlyCheckoutRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("EARLY_CHECKOUT_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      ensureDemoActivityMutable(a);
+      if(item.status!=="PENDING") err("EARLY_CHECKOUT_REQUEST_ALREADY_DECIDED",409);
+      const reason=String(b.reason||"").trim();
+      if(reason.length<5) err("REJECT_REASON_REQUIRED",400);
+      item.status="REJECTED";
+      item.reviewedById=who.id;
+      item.reviewedAt=iso();
+      item.decisionNote=reason;
+      audit(who.id,"EARLY_CHECKOUT_REQUEST_REJECTED","EarlyCheckoutRequest",item.id,{
+        demo:true,attendanceId:item.attendanceId,activityId:a.id,userId:item.userId,reason
+      });
+      save();
+      return {ok:true,request:hydrateEarlyCheckoutRequest(item)};
     }
 
     m = p.match(/^\/api\/attendance\/([^/]+)\/checkout$/);

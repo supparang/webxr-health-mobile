@@ -652,6 +652,42 @@ const approvedReqImg=await req("/api/attendance/"+encodeURIComponent(approvedLat
 });
 assert(approvedReqImg.ok===true && approvedReqImg.name==="self-schedule.png","approved late request image copy failed");
 
+const selfEarlyCoReq=await req("/api/early-checkout-requests",{
+  actor:"P002",method:"POST",body:{
+    attendanceId:approvedLateReq.attendance.id,
+    category:"TEACHING",
+    reason:"CI self-submitted early checkout for afternoon lecture CSAI3102",
+    evidenceImage:{dataUrl:ciTinyPng,name:"self-early-co.png"}
+  }
+});
+assert(selfEarlyCoReq.request?.status==="PENDING" && selfEarlyCoReq.request?.hasEvidenceImage===true && selfEarlyCoReq.request?.evidenceImageData===undefined,"self early checkout request creation failed");
+await reqError("/api/early-checkout-requests/"+encodeURIComponent(selfEarlyCoReq.request.id)+"/approve",{
+  actor:"P002",method:"POST",body:{}
+},403);
+const approvedEarlyCoReq=await req("/api/early-checkout-requests/"+encodeURIComponent(selfEarlyCoReq.request.id)+"/approve",{
+  actor:"ORG001",method:"POST",body:{note:"CI organizer confirmed early leave"}
+});
+assert(
+  approvedEarlyCoReq.request?.status==="APPROVED" &&
+  approvedEarlyCoReq.attendance?.attendanceStatus==="EARLY_LEAVE" &&
+  approvedEarlyCoReq.attendance?.checkoutMethod==="STAFF_ASSISTED" &&
+  approvedEarlyCoReq.attendance?.checkoutExceptionCategory==="TEACHING" &&
+  approvedEarlyCoReq.attendance?.hasCheckoutEvidenceImage===true &&
+  approvedEarlyCoReq.attendance?.checkoutEvidenceImageData===undefined,
+  "early checkout request approval failed"
+);
+await reqError("/api/attendance/"+encodeURIComponent(approvedLateReq.attendance.id)+"/evidence-image?source=checkout",{
+  actor:"P001",method:"GET"
+},403);
+const approvedCoImg=await req("/api/attendance/"+encodeURIComponent(approvedLateReq.attendance.id)+"/evidence-image?source=checkout",{
+  actor:"ADM001",method:"GET"
+});
+assert(approvedCoImg.ok===true && approvedCoImg.name==="self-early-co.png" && Boolean(approvedCoImg.sha256),"approved early checkout image copy failed");
+const earlyCoEvidence=await req("/api/evidence/"+encodeURIComponent(approvedLateReq.attendance.id)+"/evaluate",{
+  actor:"ADM001",method:"POST"
+});
+assert((earlyCoEvidence.result?.reasonCodes||[]).includes("STAFF_ASSISTED_CHECKOUT"),"early checkout request must trigger STAFF_ASSISTED_CHECKOUT review-required");
+
 const queue = await req("/api/ground-truth/queue", { actor: "STF001" });
 const gtRecord = queue.records.find((r) => r.id === attendanceId);
 assert(gtRecord, "ground-truth queue missing record");

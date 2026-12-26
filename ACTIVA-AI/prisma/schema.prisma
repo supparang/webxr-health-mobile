@@ -129,6 +129,8 @@ model User {
   participantResponses ParticipantResponse[] @relation("ParticipantResponseUser")
   lateCheckinRequests         LateCheckinRequest[] @relation("LateCheckinRequestUser")
   lateCheckinRequestsReviewed LateCheckinRequest[] @relation("LateCheckinRequestReviewer")
+  earlyCheckoutRequests         EarlyCheckoutRequest[] @relation("EarlyCheckoutRequestUser")
+  earlyCheckoutRequestsReviewed EarlyCheckoutRequest[] @relation("EarlyCheckoutRequestReviewer")
   personalQrCredentials PersonalQrCredential[] @relation("PersonalQrUser")
   groundTruthLabels        GroundTruthLabel[] @relation("GroundTruthReviewer")
   groundTruthAdjudications GroundTruthCase[]  @relation("GroundTruthAdjudicator")
@@ -196,6 +198,7 @@ model Activity {
   attendanceRecords AttendanceRecord[]
   guestParticipants GuestParticipant[]
   lateCheckinRequests LateCheckinRequest[]
+  earlyCheckoutRequests EarlyCheckoutRequest[]
   assignmentsUpdatedAt DateTime?
   pilotClosedAt       DateTime?
   pilotClosedById     String?
@@ -316,26 +319,32 @@ model AttendanceRecord {
   checkinEvidenceImageName   String?
   checkinEvidenceImageSha256 String?
   checkoutAt                 DateTime?
-  checkoutQrValid       Boolean               @default(false)
-  checkoutMethod        String?
-  checkoutExceptionReason String?
-  durationMinutes       Int?
-  attendancePercentage  Float?
-  attendanceStatus      AttendanceStatus      @default(REGISTERED)
-  qrValid               Boolean               @default(false)
-  identityVerified      Boolean               @default(false)
-  signatureVerified     Boolean               @default(false)
-  scanAttempts          Int                   @default(0)
-  finalEvidenceStatus   EvidenceStatus?
-  isVoided              Boolean               @default(false)
-  voidedAt              DateTime?
-  voidedById            String?
-  voidedBy              User?                 @relation("AttendanceVoidedBy", fields: [voidedById], references: [id])
-  voidReason            String?
-  staffVerification     StaffVerification?
-  consistencyResult     ConsistencyResult?
-  humanReviews          HumanReview[]
-  participantResponses  ParticipantResponse[]
+  checkoutQrValid            Boolean               @default(false)
+  checkoutMethod             String?
+  checkoutExceptionCategory  String?
+  checkoutExceptionReason    String?
+  checkoutEvidenceImageData  String?
+  checkoutEvidenceImageMime  String?
+  checkoutEvidenceImageName  String?
+  checkoutEvidenceImageSha256 String?
+  durationMinutes            Int?
+  attendancePercentage       Float?
+  attendanceStatus           AttendanceStatus      @default(REGISTERED)
+  qrValid                    Boolean               @default(false)
+  identityVerified           Boolean               @default(false)
+  signatureVerified          Boolean               @default(false)
+  scanAttempts               Int                   @default(0)
+  finalEvidenceStatus        EvidenceStatus?
+  isVoided                   Boolean               @default(false)
+  voidedAt                   DateTime?
+  voidedById                 String?
+  voidedBy                   User?                 @relation("AttendanceVoidedBy", fields: [voidedById], references: [id])
+  voidReason                 String?
+  staffVerification          StaffVerification?
+  consistencyResult          ConsistencyResult?
+  humanReviews               HumanReview[]
+  participantResponses       ParticipantResponse[]
+  earlyCheckoutRequests      EarlyCheckoutRequest[]
   groundTruthLabels          GroundTruthLabel[]
   externalGroundTruthLabels  ExternalGroundTruthLabel[]
   blindReviewBatches         BlindReviewBatch[]
@@ -434,6 +443,40 @@ model LateCheckinRequest {
 
   @@index([activityId, status, requestedAt])
   @@index([userId, activityId, status])
+}
+
+enum EarlyCheckoutRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model EarlyCheckoutRequest {
+  id                  String                     @id @default(cuid())
+  attendanceId        String
+  attendance          AttendanceRecord           @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  activityId          String
+  activity            Activity                   @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User                       @relation("EarlyCheckoutRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  category            String                     @default("OTHER")
+  reason              String
+  evidenceImageData   String?
+  evidenceImageMime   String?
+  evidenceImageName   String?
+  evidenceImageSha256 String?
+  status              EarlyCheckoutRequestStatus @default(PENDING)
+  requestedAt         DateTime                   @default(now())
+  reviewedById        String?
+  reviewedBy          User?                      @relation("EarlyCheckoutRequestReviewer", fields: [reviewedById], references: [id])
+  reviewedAt          DateTime?
+  decisionNote        String?
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+
+  @@index([activityId, status, requestedAt])
+  @@index([attendanceId, status])
+  @@index([userId, status])
 }
 
 model GroundTruthLabel {
