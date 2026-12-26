@@ -2448,6 +2448,8 @@
       RETIRED:"ยุติการใช้",
       CHECKED_IN:"เช็กอินแล้ว",
       CHECKED_OUT:"เช็กเอาต์แล้ว",
+      LATE:"มาสาย (กรณีพิเศษ)",
+      EARLY_LEAVE:"ออกก่อนเวลา",
       ACTIVE:"กำลังเข้าร่วม"
     };
     return labels[s] || s;
@@ -2456,7 +2458,7 @@
   function statusBadge(status) {
     const s = status || "NOT_EVALUATED";
     const cls = ["VERIFIED","COMPLETE","CONSISTENT","APPROVED","DEPLOYED","LOCKED"].includes(s) ? "s-ok" :
-      ["OVERRIDE_VERIFIED","INCOMPLETE","ADJUDICATED","EVALUATED"].includes(s) ? "s-warn" :
+      ["OVERRIDE_VERIFIED","INCOMPLETE","ADJUDICATED","EVALUATED","LATE","EARLY_LEAVE"].includes(s) ? "s-warn" :
       ["REVIEW_REQUIRED","REJECTED","INCONSISTENT"].includes(s) ? "s-bad" : "s-info";
     return '<span class="status '+cls+'" title="'+esc(s)+'" data-code="'+esc(s)+'">'+esc(statusLabel(s))+'</span>';
   }
@@ -2492,6 +2494,7 @@
       MISSING_DURATION:"ไม่มีข้อมูลระยะเวลา",
       MISSING_STAFF_VERIFICATION:"ยังไม่มีการยืนยันโดยเจ้าหน้าที่",
       MISSING_SIGNATURE:"ยังไม่มีหลักฐานลายเซ็น",
+      STAFF_ASSISTED_LATE_CHECKIN:"Check-in มาสายแบบเจ้าหน้าที่ช่วย (ติดภารกิจ/กรณีพิเศษ) ต้องตรวจสอบเหตุผล",
       CHECKOUT_QR_NOT_VERIFIED:"Check-out ไม่ได้ยืนยันด้วย Dynamic QR",
       STAFF_ASSISTED_CHECKOUT:"Check-out แบบเจ้าหน้าที่ช่วย ต้องตรวจสอบเหตุผล",
       DUPLICATE_SCAN:"พบการสแกนซ้ำ",
@@ -2586,12 +2589,102 @@
           '<span><b>ผลสุดท้าย</b>'+statusBadge(finalStatusOf(r))+'</span>'+
         '</div>'+
         '<div class="compact-reason"><b>เหตุผล/ข้อสังเกต:</b> '+esc(evidenceReasonText(reasons)||"ไม่มี")+'</div>'+
+        (r.checkinExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-in มาสาย'+(r.checkinExceptionCategory?' ('+esc(checkinCategoryLabel(r.checkinExceptionCategory))+')':'')+':</b> '+esc(r.checkinExceptionReason)+(r.hasCheckinEvidenceImage?' • 📎 มีรูปหลักฐานแนบ':'')+'</div>':'')+
+        (r.checkoutExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-out กรณีพิเศษ:</b> '+esc(r.checkoutExceptionReason)+'</div>':'')+
         (actionButtons?'<div class="actions compact-actions">'+
           '<button class="btn mini secondary dashManageBtn" data-id="'+r.id+'">จัดการรายการ</button>'+
           '<button class="btn mini primary dashEvalBtn" data-id="'+r.id+'" '+(!r.checkoutAt?'disabled title="รอ Check-out ก่อนประเมินหลักฐาน"':(r.staffVerification?"":"title=\"ยังไม่มีการยืนยันโดยเจ้าหน้าที่\""))+'>'+(!r.checkoutAt?'รอ Check-out':'ประเมินหลักฐาน')+'</button>'+
         '</div>':'')+
       '</div>'+
     '</details>';
+  }
+
+  function checkinCategoryLabel(code) {
+    const map={
+      TEACHING:"ติดงานสอน / คุมสอบ",
+      OFFICIAL_DUTY:"ติดภารกิจราชการ / ประชุมซ้อน",
+      EXTERNAL_REPRESENTATION:"ปฏิบัติงานนอกสถานที่ / นิเทศ",
+      OTHER:"เหตุจำเป็นอื่น"
+    };
+    return map[String(code||"").toUpperCase()] || (code||"เหตุจำเป็นอื่น");
+  }
+
+  async function compressEvidenceImageFile(file) {
+    if(!file) return null;
+    const allowed=["image/jpeg","image/png","image/webp"];
+    if(!allowed.includes(file.type)) throw new Error("รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WebP เท่านั้น");
+    const rawDataUrl=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result||""));
+      reader.onerror=()=>reject(new Error("อ่านไฟล์รูปภาพไม่สำเร็จ"));
+      reader.readAsDataURL(file);
+    });
+    const img=await new Promise((resolve,reject)=>{
+      const el=new Image();
+      el.onload=()=>resolve(el);
+      el.onerror=()=>reject(new Error("ไม่สามารถเปิดไฟล์รูปภาพนี้ได้"));
+      el.src=rawDataUrl;
+    });
+    const maxEdge=1280;
+    const scale=Math.min(1,maxEdge/Math.max(img.width||1,img.height||1));
+    const width=Math.max(1,Math.round((img.width||1)*scale));
+    const height=Math.max(1,Math.round((img.height||1)*scale));
+    const canvas=document.createElement("canvas");
+    canvas.width=width; canvas.height=height;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,width,height);
+    ctx.drawImage(img,0,0,width,height);
+    const qualities=[0.78,0.62,0.48];
+    let bestUrl="";
+    let bestBytes=Infinity;
+    for(const q of qualities){
+      const candidate=canvas.toDataURL("image/jpeg",q);
+      const b64=candidate.split(",")[1]||"";
+      const bytes=Math.floor((b64.length*3)/4);
+      bestUrl=candidate; bestBytes=bytes;
+      if(bytes<=420*1024) break;
+    }
+    if(bestBytes>500*1024) throw new Error("รูปภาพมีขนาดใหญ่เกินกำหนดหลังย่อขนาด กรุณาแคปเฉพาะส่วนตารางสอนแล้วลองใหม่");
+    const baseName=String(file.name||"evidence.jpg").replace(/\.[^.]+$/,"")+".jpg";
+    return {dataUrl:bestUrl,name:baseName,bytes:bestBytes};
+  }
+
+  function wireEvidenceImageViewer(container) {
+    if(!container) return;
+    container.querySelectorAll(".viewEvidenceImageBtn").forEach(btn=>{
+      btn.onclick=async()=>{
+        const attId=btn.dataset.attendanceId;
+        const source=btn.dataset.source||"checkin";
+        const hostId=btn.dataset.host;
+        const host=hostId?document.getElementById(hostId):null;
+        if(!attId||!host) return;
+        if(host.dataset.loaded==="1"){
+          host.hidden=!host.hidden;
+          return;
+        }
+        btn.disabled=true;
+        const orig=btn.textContent;
+        btn.textContent="กำลังโหลดรูปหลักฐาน…";
+        try{
+          const img=await api("/api/attendance/"+encodeURIComponent(attId)+"/evidence-image?source="+encodeURIComponent(source));
+          host.innerHTML=
+            '<div style="margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
+              '<div style="font-size:12px;color:#475569;margin-bottom:6px"><b>'+esc(img.name||"หลักฐานแนบ")+'</b> • SHA-256: <code>'+esc(String(img.sha256||"").slice(0,16))+'…</code></div>'+
+              '<img src="'+esc(img.dataUrl)+'" alt="หลักฐานแนบประกอบการพิจารณา" style="max-width:100%;max-height:420px;border-radius:8px;display:block;border:1px solid #e2e8f0">'+
+            '</div>';
+          host.hidden=false;
+          host.dataset.loaded="1";
+          btn.textContent="📎 ซ่อน/แสดงรูปหลักฐาน";
+        }catch(e){
+          host.innerHTML=errorBox(e);
+          host.hidden=false;
+          btn.textContent=orig;
+        }finally{
+          btn.disabled=false;
+        }
+      };
+    });
   }
 
   function participantResponsePanel(rows) {
@@ -2604,28 +2697,34 @@
     });
     if(!waiting.length && !sent.length) return "";
     return '<div class="panel"><div class="section-head"><div><h2>ข้อมูลที่ผู้ตรวจสอบขอจากฉัน</h2>'+
-      '<p class="muted">ตอบเฉพาะรายการที่ขึ้น “รอข้อมูลจากผู้เข้าร่วม” ข้อมูลที่ส่งจะกลับเข้าคิว Human Review และบันทึก Audit Trail</p></div></div>'+
+      '<p class="muted">ตอบเฉพาะรายการที่ขึ้น “รอข้อมูลจากผู้เข้าร่วม” สามารถพิมพ์ชี้แจงรหัสวิชา/เวลาสอน และแนบรูปแคปตารางสอนจากมือถือได้ (ไม่บังคับ) ข้อมูลจะกลับเข้าคิว Human Review และบันทึก Audit Trail</p></div></div>'+
       waiting.map(r=>{
         const latest=(r.humanReviews||[])[0]||{};
         return '<div class="alert warn participant-response-card"><b>'+esc(r.activity?.title||"กิจกรรม")+'</b>'+
           '<p><b>ผู้ตรวจสอบขอข้อมูลเพิ่ม:</b> '+esc(latest.reason||"กรุณาส่งข้อมูลเพิ่มเติม")+'</p>'+
           '<div class="field"><label>คำชี้แจง / หลักฐานเพิ่มเติม <span class="required">*</span></label>'+
-          '<textarea data-participant-response="'+esc(r.id)+'" placeholder="อธิบายข้อมูลเพิ่มเติมที่ผู้ตรวจสอบขอ"></textarea></div>'+
+          '<textarea data-participant-response="'+esc(r.id)+'" placeholder="เช่น ติดสอนรายวิชา CSAI2401 หมู่ 101 เวลา 09.00–11.00 น. ห้อง 15302 หรืออ้างอิงภารกิจ"></textarea></div>'+
+          '<div class="field" style="margin-top:8px"><label>📎 แนบรูปหลักฐานจากมือถือ (ไม่บังคับ — เช่น แคปตารางสอน)</label>'+
+          '<input type="file" accept="image/jpeg,image/png,image/webp" data-participant-photo="'+esc(r.id)+'">'+
+          '<div id="participantPhotoPreview-'+esc(r.id)+'" style="margin-top:6px"></div></div>'+
           '<div class="actions"><button class="btn primary submitParticipantResponse" data-id="'+esc(r.id)+'">ส่งข้อมูลให้ผู้ตรวจสอบ</button></div>'+
           '<div id="participantResponseMsg-'+esc(r.id)+'"></div></div>';
       }).join("")+
-      sent.map(r=>'<div class="alert ok"><b>'+esc(r.activity?.title||"กิจกรรม")+'</b><br>ส่งข้อมูลเพิ่มเติมแล้ว • รอผู้ตรวจสอบประเมินอีกครั้ง</div>').join("")+
+      sent.map(r=>'<div class="alert ok"><b>'+esc(r.activity?.title||"กิจกรรม")+'</b><br>ส่งข้อมูลเพิ่มเติมแล้ว'+(r.participantResponse?.hasEvidenceImage?' (พร้อมรูปหลักฐานแนบ)':'')+' • รอผู้ตรวจสอบประเมินอีกครั้ง</div>').join("")+
       '</div>';
   }
 
   async function renderAttendance(v) {
     showLoading(v);
     const [activities, users, rows] = await Promise.all([loadActivities(), loadUsers(), loadAttendance()]);
-    const currentAttendanceUser = users.find(u =>
-      u.status === "ACTIVE" &&
-      (u.id === session.id || u.employeeId === session.employeeId)
+    const activeUsers = users.filter(u => u.status === "ACTIVE");
+    const currentAttendanceUser = activeUsers.find(u =>
+      u.id === session.id || u.employeeId === session.employeeId
     ) || null;
     const participants = currentAttendanceUser ? [currentAttendanceUser] : [];
+    const showLateAssist = can("ADMIN") || canManageActivities();
+    const responsePhotos = new Map();
+    let assistPhotoPayload = null;
     let qrScanner = null;
     let scannerBusy = false;
     let checkoutScanner = null;
@@ -2650,7 +2749,39 @@
         '<div id="qrScanMsg"></div>'+
       '</div>'+
       '<div class="field token-fallback" id="tokenField" hidden style="margin-top:10px"><label>Dynamic QR Token</label><textarea id="ciToken" placeholder="วาง token จาก Dynamic QR"></textarea></div>'+
-      '<div class="actions"><button class="btn secondary" id="ciBtn">ยืนยัน Check-in จาก Token</button></div><div id="ciMsg"></div></div>'+
+      '<div class="actions"><button class="btn secondary" id="ciBtn">ยืนยัน Check-in จาก Token</button></div><div id="ciMsg"></div>'+
+      (showLateAssist
+        ? '<details id="lateCheckinPanel" class="attendance-compact" style="margin-top:14px">'+
+            '<summary><b>Check-in มาสายกรณีพิเศษ (ติดงานสอน / ภารกิจ / เลยเวลา Check-in)</b></summary>'+
+            '<div class="compact-detail">'+
+              '<div class="field"><label>บุคลากรที่มาสาย</label><select id="ciAssistUser">'+
+                activeUsers.map(u => '<option value="'+esc(u.employeeId)+'">'+esc(u.employeeId+" • "+u.name)+'</option>').join("")+
+              '</select></div>'+
+              '<div class="field" style="margin-top:10px"><label>ประเภทเหตุผลมาสาย (1 คลิก)</label><select id="ciAssistCategory">'+
+                '<option value="TEACHING">ติดงานสอน / คุมสอบ (ไม่ต้องใช้เลขที่หนังสือ)</option>'+
+                '<option value="OFFICIAL_DUTY">ติดภารกิจราชการ / ประชุมซ้อน</option>'+
+                '<option value="EXTERNAL_REPRESENTATION">ปฏิบัติงานนอกสถานที่ / นิเทศนักศึกษา</option>'+
+                '<option value="OTHER">เหตุจำเป็นอื่น</option>'+
+              '</select></div>'+
+              '<div id="ciTeachFields" class="form-grid" style="margin-top:10px">'+
+                '<div class="field"><label>รหัสวิชา / หมู่เรียน</label><input id="ciTeachCourse" placeholder="เช่น CSAI2401 หมู่ 101"></div>'+
+                '<div class="field"><label>ช่วงเวลาสอน / ห้องเรียน</label><input id="ciTeachTime" placeholder="เช่น 09.00–11.00 น. ห้อง 15302"></div>'+
+              '</div>'+
+              '<div class="field" style="margin-top:10px"><label id="ciAssistReasonLabel">หมายเหตุเพิ่มเติม (หรือรายละเอียดภารกิจ)</label>'+
+                '<textarea id="ciAssistReason" placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดบันทึกได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่"></textarea>'+
+              '</div>'+
+              '<div class="field" style="margin-top:10px"><label>📎 แนบรูปหลักฐานจากมือถือ (ไม่บังคับ — เช่น แคปตารางสอน)</label>'+
+                '<input id="ciAssistPhoto" type="file" accept="image/jpeg,image/png,image/webp">'+
+                '<small class="muted">ระบบย่อขนาดรูปอัตโนมัติในเบราว์เซอร์ เปิดดูได้เฉพาะผู้ตรวจสอบ/แอดมิน และไม่ส่งออกในข้อมูลวิจัย (PDPA)</small>'+
+                '<div id="ciAssistPhotoPreview" style="margin-top:6px"></div>'+
+              '</div>'+
+              '<div class="actions"><button class="btn warn" id="assistCheckinBtn">บันทึก Check-in มาสาย (กรณีพิเศษ)</button></div>'+
+              '<div class="hint">ใช้ได้เฉพาะหลังเลยเวลาปิด Check-in และกิจกรรมยังไม่สิ้นสุด เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้ รายการจะถูกตั้งสถานะมาสายและบังคับเข้าคิว Human Review เสมอพร้อม Audit Trail</div>'+
+              '<div id="ciAssistMsg"></div>'+
+            '</div>'+
+          '</details>'
+        : '')+
+      '</div>'+
       '<div class="panel" id="recordActionsPanel"><h2>Check-out / Reviewer Verification</h2>'+
       '<div class="field"><label>รายการเข้าร่วม</label><select id="coRecord">'+
         (rows.length
@@ -2682,6 +2813,34 @@
       '<div class="panel"><div id="attendanceDashboard"></div></div>';
 
 
+    v.querySelectorAll("[data-participant-photo]").forEach(input=>{
+      input.onchange=async()=>{
+        const id=input.dataset.participantPhoto;
+        const preview=document.getElementById("participantPhotoPreview-"+id);
+        const file=input.files?.[0];
+        if(!file){ responsePhotos.delete(id); if(preview) preview.innerHTML=""; return; }
+        if(preview) preview.innerHTML='<span class="muted">กำลังย่อขนาดรูปภาพ…</span>';
+        try{
+          const compressed=await compressEvidenceImageFile(file);
+          responsePhotos.set(id,{dataUrl:compressed.dataUrl,name:compressed.name});
+          if(preview){
+            preview.innerHTML=
+              '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+
+                '<img src="'+esc(compressed.dataUrl)+'" alt="ตัวอย่างรูปแนบ" style="max-height:84px;border-radius:6px;border:1px solid #cbd5e1">'+
+                '<span class="muted">'+esc(compressed.name)+' ('+Math.max(1,Math.round(compressed.bytes/1024))+' KB)</span>'+
+                '<button type="button" class="btn secondary mini clearParticipantPhoto" data-id="'+esc(id)+'">ลบรูป</button>'+
+              '</div>';
+            preview.querySelector(".clearParticipantPhoto").onclick=()=>{
+              responsePhotos.delete(id); input.value=""; preview.innerHTML="";
+            };
+          }
+        }catch(e){
+          responsePhotos.delete(id); input.value="";
+          if(preview) preview.innerHTML='<div class="alert warn">'+esc(e?.message||"แนบรูปไม่สำเร็จ")+'</div>';
+        }
+      };
+    });
+
     v.querySelectorAll(".submitParticipantResponse").forEach(btn=>btn.onclick=async()=>{
       const id=btn.dataset.id;
       const input=v.querySelector('[data-participant-response="'+CSS.escape(id)+'"]');
@@ -2690,11 +2849,64 @@
       if(response.length<3){ if(msg)msg.innerHTML='<div class="alert warn">กรุณาระบุคำชี้แจงหรือหลักฐานเพิ่มเติม</div>'; return; }
       btn.disabled=true; btn.textContent="กำลังส่ง…";
       try{
-        await api("/api/participant-response/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify({response})});
+        const payload={response};
+        const photo=responsePhotos.get(id);
+        if(photo) payload.evidenceImage=photo;
+        await api("/api/participant-response/"+encodeURIComponent(id),{method:"POST",body:JSON.stringify(payload)});
         if(msg)msg.innerHTML='<div class="alert ok">ส่งข้อมูลแล้ว รายการถูกส่งกลับเข้าคิวผู้ตรวจสอบ</div>';
         setTimeout(()=>renderAttendance(v),350);
       }catch(e){ if(msg)msg.innerHTML=errorBox(e); btn.disabled=false; btn.textContent="ส่งข้อมูลให้ผู้ตรวจสอบ"; }
     });
+
+    const ciAssistCategory=document.getElementById("ciAssistCategory");
+    const syncLateCategoryFields=()=>{
+      const cat=ciAssistCategory?.value||"TEACHING";
+      const teachFields=document.getElementById("ciTeachFields");
+      const label=document.getElementById("ciAssistReasonLabel");
+      const reasonEl=document.getElementById("ciAssistReason");
+      if(teachFields) teachFields.hidden=cat!=="TEACHING";
+      if(cat==="TEACHING"){
+        if(label) label.textContent="หมายเหตุเพิ่มเติม (ไม่บังคับ หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว)";
+        if(reasonEl) reasonEl.placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดบันทึกได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่";
+      }else if(cat==="OFFICIAL_DUTY"){
+        if(label) label.innerHTML='รายละเอียดภารกิจราชการ / ประชุมซ้อน <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น ประชุมคณะกรรมการ... หรือเลขที่หนังสือ/คำสั่ง (อย่างน้อย 10 ตัวอักษร)";
+      }else if(cat==="EXTERNAL_REPRESENTATION"){
+        if(label) label.innerHTML='สถานที่ / ภารกิจนอกสถานที่ <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น นิเทศนักศึกษาฝึกประสบการณ์ที่... เวลา ... (อย่างน้อย 10 ตัวอักษร)";
+      }else{
+        if(label) label.innerHTML='เหตุผลมาสาย / เหตุจำเป็น <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร";
+      }
+    };
+    ciAssistCategory?.addEventListener("change",syncLateCategoryFields);
+    syncLateCategoryFields();
+
+    const ciAssistPhoto=document.getElementById("ciAssistPhoto");
+    if(ciAssistPhoto) ciAssistPhoto.onchange=async()=>{
+      const preview=document.getElementById("ciAssistPhotoPreview");
+      const file=ciAssistPhoto.files?.[0];
+      if(!file){ assistPhotoPayload=null; if(preview) preview.innerHTML=""; return; }
+      if(preview) preview.innerHTML='<span class="muted">กำลังย่อขนาดรูปภาพ…</span>';
+      try{
+        const compressed=await compressEvidenceImageFile(file);
+        assistPhotoPayload={dataUrl:compressed.dataUrl,name:compressed.name};
+        if(preview){
+          preview.innerHTML=
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+
+              '<img src="'+esc(compressed.dataUrl)+'" alt="ตัวอย่างรูปแนบ" style="max-height:84px;border-radius:6px;border:1px solid #cbd5e1">'+
+              '<span class="muted">'+esc(compressed.name)+' ('+Math.max(1,Math.round(compressed.bytes/1024))+' KB)</span>'+
+              '<button type="button" class="btn secondary mini" id="clearAssistPhotoBtn">ลบรูป</button>'+
+            '</div>';
+          document.getElementById("clearAssistPhotoBtn").onclick=()=>{
+            assistPhotoPayload=null; ciAssistPhoto.value=""; preview.innerHTML="";
+          };
+        }
+      }catch(e){
+        assistPhotoPayload=null; ciAssistPhoto.value="";
+        if(preview) preview.innerHTML='<div class="alert warn">'+esc(e?.message||"แนบรูปไม่สำเร็จ")+'</div>';
+      }
+    };
 
     const storedAttendanceActivity=sessionStorage.getItem(SELECTED_ACTIVITY_KEY);
     const ciActivitySelect=document.getElementById("ciAct");
@@ -2705,6 +2917,7 @@
     function syncCheckinActions(){
       const activity=activities.find(a=>a.id===ciActivitySelect?.value)||null;
       const immutable=Boolean(activity?.pilotClosedAt);
+      const canOperateActivity=Boolean(activity&&(can("ADMIN")||canManageActivityClient(activity)));
       const lockMsg=document.getElementById("ciLockMsg");
       const controls=[
         document.getElementById("scanQrBtn"),
@@ -2716,6 +2929,22 @@
         control.disabled=immutable;
         control.title=immutable?"กิจกรรมปิดแบบ Immutable แล้ว ไม่สามารถบันทึก Check-in เพิ่มได้":"";
       });
+      const assistBtn=document.getElementById("assistCheckinBtn");
+      const assistInputs=[
+        document.getElementById("ciAssistUser"),
+        document.getElementById("ciAssistCategory"),
+        document.getElementById("ciTeachCourse"),
+        document.getElementById("ciTeachTime"),
+        document.getElementById("ciAssistReason"),
+        document.getElementById("ciAssistPhoto"),
+      ].filter(Boolean);
+      if(assistBtn){
+        assistBtn.disabled=immutable||!canOperateActivity||!activeUsers.length;
+        assistBtn.title=immutable
+          ? "กิจกรรมปิดแบบ Immutable แล้ว ไม่สามารถบันทึก Check-in เพิ่มได้"
+          : (!canOperateActivity ? "เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้เท่านั้น" : "");
+      }
+      assistInputs.forEach(el=>{ el.disabled=immutable||!canOperateActivity; });
       if(lockMsg){
         lockMsg.innerHTML=immutable
           ? '<div class="alert info"><b>กิจกรรมปิดแบบ Immutable แล้ว</b><br>Check-in/Check-out และหลักฐานของกิจกรรมนี้ถูกล็อกเพื่อรักษา Audit Trail</div>'
@@ -2901,7 +3130,7 @@
           msg.innerHTML = '<div class="alert warn"><b>ยังไม่ถึงเวลา Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
           await stopScanner();
         } else if (e?.message === "QR_CHECKIN_CLOSED") {
-          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากมีเหตุจำเป็นให้ติดต่อผู้จัดกิจกรรม/เจ้าหน้าที่</div>';
+          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากติดภารกิจหรือมีเหตุจำเป็น ให้ติดต่อผู้จัดกิจกรรมหรือผู้ดูแลระบบเพื่อบันทึก Check-in มาสาย (กรณีพิเศษ)</div>';
           await stopScanner();
         } else if (e?.message === "INVALID_OR_EXPIRED_DEMO_QR" || e?.message === "TOKEN_EXPIRED") {
           msg.innerHTML = '<div class="alert warn"><b>QR ใช้ไม่ได้หรือหมดอายุ</b><br>ให้สแกน Dynamic QR ใบล่าสุดอีกครั้ง</div>';
@@ -2921,6 +3150,79 @@
       dashboardState.page=1;
       renderAttendanceDashboard();
     });
+
+    const assistCheckinBtn=document.getElementById("assistCheckinBtn");
+    if(assistCheckinBtn) assistCheckinBtn.onclick=async()=>{
+      const activityId=document.getElementById("ciAct")?.value;
+      const userId=document.getElementById("ciAssistUser")?.value;
+      const category=document.getElementById("ciAssistCategory")?.value||"OTHER";
+      const teachCourse=String(document.getElementById("ciTeachCourse")?.value||"").trim();
+      const teachTime=String(document.getElementById("ciTeachTime")?.value||"").trim();
+      const freeReason=String(document.getElementById("ciAssistReason")?.value||"").trim();
+      let reason=freeReason;
+      if(category==="TEACHING"){
+        const parts=[];
+        if(teachCourse) parts.push("วิชา "+teachCourse);
+        if(teachTime) parts.push("เวลา/ห้อง "+teachTime);
+        if(freeReason) parts.push(freeReason);
+        if(parts.length) reason="ติดงานสอน/คุมสอบ: "+parts.join(" • ");
+      }
+      const msg=document.getElementById("ciAssistMsg");
+      if(!activityId||!userId){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาเลือกกิจกรรมและบุคลากรที่มาสาย</div>';
+        return;
+      }
+      if(reason.length<10){
+        if(msg){
+          msg.innerHTML='<div class="alert warn">'+
+            (category==="TEACHING"
+              ? 'กรุณากรอกรหัสวิชา/หมู่เรียน และเวลาสอน หรือระบุรายละเอียดอย่างน้อย 10 ตัวอักษร'
+              : 'กรุณาระบุเหตุผลมาสาย/ติดภารกิจอย่างน้อย 10 ตัวอักษร')+
+            '</div>';
+        }
+        return;
+      }
+      assistCheckinBtn.disabled=true;
+      try{
+        const payload={activityId,userId,category,reason};
+        if(assistPhotoPayload) payload.evidenceImage=assistPhotoPayload;
+        const res=await api("/api/attendance/checkin-assist",{
+          method:"POST",
+          body:JSON.stringify(payload)
+        });
+        if(msg){
+          msg.innerHTML='<div class="alert warn"><b>บันทึก Check-in มาสาย (กรณีพิเศษ) แล้ว</b><br>ประเภท: '+esc(checkinCategoryLabel(category))+
+            ' • เวลาเข้า '+esc(fmt(res.attendance?.checkinAt))+
+            ' (ช้ากว่ากำหนดปิด Check-in '+esc(String(res.lateMinutes ?? 0))+' นาที)'+
+            (res.attendance?.hasCheckinEvidenceImage?' • 📎 แนบรูปหลักฐานแล้ว':'')+
+            ' • รายการนี้จะถูกส่งเข้าคิว Human Review เสมอ</div>';
+        }
+        setTimeout(()=>renderAttendance(v),650);
+      }catch(e){
+        if(!msg) return;
+        if(e?.message==="QR_CHECKIN_STILL_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังอยู่ในช่วงเวลา Check-in ปกติ</b><br>เปิดถึง '+esc(fmt(e.data?.checkinCloseAt))+' ให้ผู้เข้าร่วมสแกน Dynamic Check-in QR ด้วยตนเอง</div>';
+        }else if(e?.message==="QR_CHECKIN_NOT_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังไม่ถึงเวลาเปิด Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
+        }else if(e?.message==="ACTIVITY_ALREADY_ENDED"){
+          msg.innerHTML='<div class="alert bad"><b>กิจกรรมสิ้นสุดเวลาไปแล้ว</b><br>สิ้นสุดเมื่อ '+esc(fmt(e.data?.endAt))+' ไม่สามารถบันทึก Check-in มาสายย้อนหลังได้</div>';
+        }else if(e?.message==="CHECKIN_EXCEPTION_REASON_REQUIRED"){
+          msg.innerHTML='<div class="alert warn">กรุณาระบุเหตุผลมาสาย/ติดภารกิจอย่างน้อย 10 ตัวอักษร</div>';
+        }else if(e?.message==="INVALID_EVIDENCE_IMAGE"||e?.message==="EVIDENCE_IMAGE_TOO_LARGE"){
+          msg.innerHTML='<div class="alert warn">รูปหลักฐานไม่ถูกต้องหรือขนาดใหญ่เกิน 512 KB กรุณาเลือกรูป JPG/PNG/WebP ใหม่อีกครั้ง</div>';
+        }else if(e?.message==="ACTIVITY_PARTICIPATION_NOT_ALLOWED"){
+          msg.innerHTML='<div class="alert bad"><b>ไม่อยู่ในสิทธิ์เข้าร่วมกิจกรรมนี้</b><br>ตรวจสอบรายชื่อหรือหน่วยงานที่อนุญาตของกิจกรรม</div>';
+        }else if(e?.message==="ALREADY_CHECKED_IN"||e?.message==="ACTIVITY_ALREADY_COMPLETED"){
+          msg.innerHTML='<div class="alert ok">บุคลากรนี้มีรายการเข้าร่วมกิจกรรมนี้อยู่แล้ว ไม่สามารถบันทึกซ้ำได้</div>';
+        }else if(e?.message==="OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"){
+          msg.innerHTML='<div class="alert bad">เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้เท่านั้นที่บันทึก Check-in กรณีพิเศษได้</div>';
+        }else{
+          msg.innerHTML=errorBox(e);
+        }
+      }finally{
+        if(document.body.contains(assistCheckinBtn)) syncCheckinActions();
+      }
+    };
 
     const sameDeviceTestBtn=document.getElementById("sameDeviceTestBtn");
     if(sameDeviceTestBtn) sameDeviceTestBtn.onclick=async()=>{
@@ -3720,12 +4022,23 @@
       '<div class="panel"><h2>'+(readOnlyHistory?'ประวัติการตัดสิน':'ตรวจสอบรายการ')+'</h2><p><b>'+esc((r.user?.name||(r.guestParticipantId?"Accountless participant":"")))+'</b> • '+esc(r.activity?.title||"")+'</p>'+
       '<div class="review-status-grid"><div><small>ผลตรวจหลักฐานของระบบ</small>'+statusBadge(evidenceStatusOf(r))+'</div><div><small>ผลตัดสินสุดท้าย</small>'+statusBadge(finalStatusOf(r))+'</div></div>'+
       (prediction?'<div class="hint"><b>AI Decision Support • Priority #'+esc(prediction.priorityRank||"—")+'</b><br>Risk probability <b>'+Math.round(reviewAiRisk(prediction)*100)+'%</b> • '+statusBadge(prediction.predictedLabel)+' • Model '+esc(prediction.modelVersion||deployedModel?.version||"—")+'<div style="margin-top:8px">'+formatExplanation(prediction.explanation)+'</div><small>ใช้เพื่อจัดลำดับและช่วยอธิบายการตรวจเท่านั้น ไม่ใช่ข้อสรุปเชิงสาเหตุ และไม่เปลี่ยนผลรับรองอัตโนมัติ</small></div>':'<div class="hint"><b>AI Decision Support:</b> ยังไม่มี prediction สำหรับ case นี้ การตัดสินยังอิงหลักฐานและ Human Review ตามปกติ</div>')+
-      '<div class="timeline"><div><b>เวลาเข้า</b> — '+fmt(r.checkinAt)+'</div><div><b>เวลาออก</b> — '+fmt(r.checkoutAt)+'</div><div><b>วิธี Check-out</b> — '+esc(r.checkoutMethod||"—")+' / QR '+(r.checkoutQrValid?"✓":"✕")+'</div><div><b>Reviewer ยืนยัน</b> — '+(r.staffVerification?fmt(r.staffVerification.verifiedAt):"ไม่มี")+'</div>'+
+      '<div class="timeline"><div><b>เวลาเข้า</b> — '+fmt(r.checkinAt)+'</div><div><b>วิธี Check-in</b> — '+esc(r.checkinMethod||(r.qrValid?"DYNAMIC_QR":"—"))+' / QR '+(r.qrValid?"✓":"✕")+'</div>'+
+      (r.checkinExceptionCategory?'<div><b>ประเภทเหตุผลมาสาย</b> — '+esc(checkinCategoryLabel(r.checkinExceptionCategory))+'</div>':'')+
+      (r.checkinExceptionReason?'<div><b>เหตุผล Check-in มาสาย (กรณีพิเศษ)</b> — '+esc(r.checkinExceptionReason)+'</div>':'')+
+      (r.hasCheckinEvidenceImage
+        ? '<div><b>หลักฐานภาพประกอบ (Check-in)</b> — <button type="button" class="btn secondary mini viewEvidenceImageBtn" data-attendance-id="'+esc(r.id)+'" data-source="checkin" data-host="reviewCheckinImgHost">📎 ดูรูปหลักฐานแนบ</button><div id="reviewCheckinImgHost" hidden></div></div>'
+        : '')+
+      '<div><b>เวลาออก</b> — '+fmt(r.checkoutAt)+'</div><div><b>วิธี Check-out</b> — '+esc(r.checkoutMethod||"—")+' / QR '+(r.checkoutQrValid?"✓":"✕")+'</div>'+
+      (r.checkoutExceptionReason?'<div><b>เหตุผล Check-out กรณีพิเศษ</b> — '+esc(r.checkoutExceptionReason)+'</div>':'')+
+      '<div><b>Reviewer ยืนยัน</b> — '+(r.staffVerification?fmt(r.staffVerification.verifiedAt):"ไม่มี")+'</div>'+
       '<div><b>ข้อที่ต้องตรวจ</b> — '+esc(evidenceReasonText(blockers)||"ไม่มี")+'</div></div>'+
       (requestState.active&&requestState.source==="EVIDENCE_UPDATE"
         ? '<div class="alert ok"><b>คำขอข้อมูลเดิมสิ้นสุดแล้ว</b><br>หลักฐานถูกปรับปรุงและประเมินใหม่จนหลักฐานครบหลังคำขอ จึงพร้อมตัดสินโดยไม่ต้องรอผู้เข้าร่วม</div>'
         : (responseForDisplay?.submittedAt
           ? '<div class="alert ok"><b>ข้อมูลเพิ่มเติมจากผู้เข้าร่วม</b><br>'+esc(responseForDisplay.response||"")+
+            (responseForDisplay.hasEvidenceImage
+              ? '<div style="margin-top:8px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-attendance-id="'+esc(r.id)+'" data-source="response" data-host="reviewResponseImgHost">📎 ดูรูปหลักฐานที่ผู้เข้าร่วมส่งเพิ่ม</button><div id="reviewResponseImgHost" hidden></div></div>'
+              : '')+
             '<br><small>ส่งเมื่อ '+fmt(responseForDisplay.submittedAt)+'</small></div>'
           : (workflowStatus==="WAIT_PARTICIPANT"?'<div class="alert warn"><b>กำลังรอข้อมูลจากผู้เข้าร่วม</b></div>':"")))+
       '<div class="hint"><b>Personal QR เป็นทางเลือกสำหรับค้นหา case เท่านั้น</b> หากบุคคลกลับไปแล้ว ให้ตรวจจาก Review Queue และหลักฐานที่มีได้ตามปกติ</div>'+
@@ -3751,6 +4064,7 @@
           '</div><div id="rvMsg"></div>')+
       '</div>';
 
+    wireEvidenceImageViewer(box);
     box.scrollIntoView({behavior:"smooth",block:"start"});
 
     if(readOnlyHistory||selfReview)return;

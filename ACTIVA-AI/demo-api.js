@@ -767,6 +767,9 @@
       if (d.ratio == null) missing.push("MISSING_DURATION");
       else if (d.ratio < Number(p.minDurationRatio || 0)) reasons.push("SHORT_DURATION");
     }
+    if (r.checkinAt && r.checkinMethod === "STAFF_ASSISTED_LATE") {
+      reasons.push("STAFF_ASSISTED_LATE_CHECKIN");
+    }
     if (r.checkoutAt && !r.checkoutQrValid) {
       reasons.push(r.checkoutMethod==="STAFF_ASSISTED" ? "STAFF_ASSISTED_CHECKOUT" : "CHECKOUT_QR_NOT_VERIFIED");
     }
@@ -829,16 +832,59 @@
     };
   }
 
+  const CHECKIN_EXCEPTION_CATEGORIES = new Set(["TEACHING","OFFICIAL_DUTY","EXTERNAL_REPRESENTATION","OTHER"]);
+  const EVIDENCE_IMAGE_MAX_BYTES = 512 * 1024;
+  const EVIDENCE_IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\r\n]+)$/;
+
+  function normalizeCheckinExceptionCategory(value) {
+    const raw=String(value??"").trim().toUpperCase();
+    if(!raw) return "OTHER";
+    return CHECKIN_EXCEPTION_CATEGORIES.has(raw)?raw:null;
+  }
+
+  function parseDemoEvidenceImage(input) {
+    if(input===null||input===undefined) return {ok:true,value:null};
+    if(typeof input!=="object") return {ok:false,error:"INVALID_EVIDENCE_IMAGE"};
+    const rawDataUrl=String(input.dataUrl||"").trim();
+    if(!rawDataUrl) return {ok:true,value:null};
+    const match=rawDataUrl.match(EVIDENCE_IMAGE_DATA_URL_RE);
+    if(!match) return {ok:false,error:"INVALID_EVIDENCE_IMAGE"};
+    const mime=match[1];
+    const base64Body=match[2].replace(/\s+/g,"");
+    const approxBytes=Math.floor((base64Body.length*3)/4)-(base64Body.endsWith("==")?2:base64Body.endsWith("=")?1:0);
+    if(approxBytes<=0) return {ok:false,error:"INVALID_EVIDENCE_IMAGE"};
+    if(approxBytes>EVIDENCE_IMAGE_MAX_BYTES) return {ok:false,error:"EVIDENCE_IMAGE_TOO_LARGE"};
+    const safeName=String(input.name||"evidence.jpg").replace(/[\r\n\0\\/]+/g,"_").trim().slice(0,120)||"evidence.jpg";
+    return {
+      ok:true,
+      value:{
+        dataUrl:"data:"+mime+";base64,"+base64Body,
+        mime,
+        name:safeName,
+        sha256:hashDemo(mime+":"+base64Body)+hashDemo(base64Body.slice(-64))
+      }
+    };
+  }
+
+  function sanitizeDemoParticipantResponse(item) {
+    if(!item) return null;
+    const {evidenceImageData,...rest}=item;
+    return {...rest,hasEvidenceImage:Boolean(evidenceImageData)};
+  }
+
   function hydrateAttendance(r) {
     const d = durationInfo(r);
+    const {checkinEvidenceImageData,...rest}=r;
+    const latestPr=(state.participantResponses||[]).filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)))[0]||null;
     return {
-      ...r,
+      ...rest,
+      hasCheckinEvidenceImage:Boolean(checkinEvidenceImageData),
       durationMinutes:d.minutes,
       attendancePercentage:d.percentage,
       user:userPublic(actor(r.userId)),
       activity:activity(r.activityId),
       humanReviews:state.reviews.filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.reviewedAt).localeCompare(String(a.reviewedAt))),
-      participantResponse:(state.participantResponses||[]).filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)))[0]||null
+      participantResponse:sanitizeDemoParticipantResponse(latestPr)
     };
   }
   function hashDemo(s) {
@@ -1328,7 +1374,8 @@
         throw e;
       }
       const createdAt=iso();
-      const r = {id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,checkoutAt:null,
+      const r = {id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,
+        checkinMethod:"DYNAMIC_QR",checkinExceptionReason:null,checkoutAt:null,
         attendanceStatus:"CHECKED_IN",qrValid:true,identityVerified:true,signatureVerified:false,
         scanAttempts:1,staffVerification:null,consistencyResult:null,finalEvidenceStatus:null,
         checkoutQrValid:false,checkoutMethod:null,checkoutExceptionReason:null,
@@ -1342,6 +1389,104 @@
       });
       save();
       return {ok:true,attendance:hydrateAttendance(r)};
+    }
+
+    if (p === "/api/attendance/checkin-assist" && method === "POST") {
+      const activityId=String(b.activityId||"").trim();
+      if(!activityId) err("ACTIVITY_ID_REQUIRED",400);
+      const a=activity(activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      ensureDemoActivityMutable(a);
+
+      const now=new Date();
+      const windowState=checkinWindowState(a,now.getTime());
+      if(windowState.code==="QR_CHECKIN_NOT_OPEN"){
+        const e=new Error("QR_CHECKIN_NOT_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_NOT_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(windowState.code==="QR_CHECKIN_OPEN"){
+        const e=new Error("QR_CHECKIN_STILL_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_STILL_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(now.getTime()>new Date(a.endAt).getTime()){
+        const e=new Error("ACTIVITY_ALREADY_ENDED");e.status=409;
+        e.data={ok:false,error:"ACTIVITY_ALREADY_ENDED",endAt:a.endAt};
+        throw e;
+      }
+
+      const category=normalizeCheckinExceptionCategory(b.category);
+      if(!category) err("INVALID_CHECKIN_EXCEPTION_CATEGORY",400);
+
+      const reason=String(b.reason||"").trim();
+      if(reason.length<10) err("CHECKIN_EXCEPTION_REASON_REQUIRED",400);
+
+      const parsedImage=parseDemoEvidenceImage(b.evidenceImage);
+      if(!parsedImage.ok) err(parsedImage.error,400);
+      const image=parsedImage.value;
+
+      const u=actor(b.userId); if(!u) err("USER_NOT_FOUND",404);
+      if(u.status!=="ACTIVE") err("USER_INACTIVE",409);
+
+      let participationAllowed=a.participationMode==="OPEN"||!a.participationMode;
+      if(a.participationMode==="ROSTER") participationAllowed=(a.participants||[]).some(x=>x.userId===u.id&&x.status!=="CANCELLED");
+      if(a.participationMode==="GROUP") participationAllowed=Boolean(u.department?.code&&(a.allowedDepartmentCodes||[]).includes(u.department.code));
+      if(!participationAllowed) err("ACTIVITY_PARTICIPATION_NOT_ALLOWED",403);
+
+      const existing=state.attendance.find(r=>r.activityId===a.id&&r.userId===u.id&&!r.isVoided);
+      if(existing){
+        const code=existing.checkoutAt?"ACTIVITY_ALREADY_COMPLETED":"ALREADY_CHECKED_IN";
+        const e=new Error(code);e.status=409;
+        e.data={ok:false,error:code,attendanceId:existing.id,checkinAt:existing.checkinAt,checkoutAt:existing.checkoutAt,attendanceStatus:existing.attendanceStatus};
+        throw e;
+      }
+
+      const createdAt=now.toISOString();
+      const lateMinutes=Math.max(0,Math.round((now.getTime()-new Date(windowState.checkinCloseAt).getTime())/60000));
+      const r={id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,
+        checkinMethod:"STAFF_ASSISTED_LATE",checkinExceptionCategory:category,checkinExceptionReason:reason,
+        checkinEvidenceImageData:image?.dataUrl||null,checkinEvidenceImageMime:image?.mime||null,
+        checkinEvidenceImageName:image?.name||null,checkinEvidenceImageSha256:image?.sha256||null,
+        checkoutAt:null,attendanceStatus:"LATE",qrValid:false,identityVerified:true,signatureVerified:false,
+        scanAttempts:0,staffVerification:null,consistencyResult:null,finalEvidenceStatus:null,
+        checkoutQrValid:false,checkoutMethod:null,checkoutExceptionReason:null,
+        captureSource:"STAFF_ASSISTED_LATE",syntheticTest:false};
+      state.attendance.unshift(r);
+      audit(who.id,"STAFF_ASSISTED_LATE_CHECKIN","AttendanceRecord",r.id,{
+        demo:true,activityId:a.id,userId:u.id,category,reason,checkinWindowState:windowState.code,lateMinutes,
+        hasEvidenceImage:Boolean(image),evidenceImageSha256:image?.sha256||null
+      });
+      save();
+      return {ok:true,attendance:hydrateAttendance(r),exception:true,windowState:windowState.code,lateMinutes};
+    }
+
+    m = p.match(/^\/api\/attendance\/([^/]+)\/evidence-image$/);
+    if (m && method==="GET") {
+      const source=String(url.searchParams.get("source")||"checkin").trim().toLowerCase();
+      if(!["checkin","response"].includes(source)) err("INVALID_EVIDENCE_IMAGE_SOURCE",400);
+      const r=attendance(decodeURIComponent(m[1])); if(!r) err("ATTENDANCE_NOT_FOUND",404);
+      const a=activity(r.activityId);
+      const isOwner=r.userId===who.id;
+      const isAdmin=who.role==="ADMIN";
+      const isOperator=Boolean(a&&canManageActivity(who,a));
+      const isReviewer=Boolean(a&&who.role==="STAFF"&&isActivityAssignment(who,a,"VERIFIER"));
+      if(!isOwner&&!isAdmin&&!isOperator&&!isReviewer) err("EVIDENCE_IMAGE_FORBIDDEN",403);
+      if(source==="checkin"){
+        if(!r.checkinEvidenceImageData) err("EVIDENCE_IMAGE_NOT_FOUND",404);
+        return {
+          ok:true,source:"checkin",
+          dataUrl:r.checkinEvidenceImageData,mime:r.checkinEvidenceImageMime,
+          name:r.checkinEvidenceImageName,sha256:r.checkinEvidenceImageSha256
+        };
+      }
+      const latestPr=(state.participantResponses||[]).filter(x=>x.attendanceId===r.id).sort((a,b)=>String(b.submittedAt).localeCompare(String(a.submittedAt)))[0]||null;
+      if(!latestPr?.evidenceImageData) err("EVIDENCE_IMAGE_NOT_FOUND",404);
+      return {
+        ok:true,source:"response",
+        dataUrl:latestPr.evidenceImageData,mime:latestPr.evidenceImageMime,
+        name:latestPr.evidenceImageName,sha256:latestPr.evidenceImageSha256
+      };
     }
 
     m = p.match(/^\/api\/attendance\/([^/]+)\/checkout$/);
@@ -1511,12 +1656,23 @@
       if(requestState.resolved) err("PARTICIPANT_RESPONSE_REQUEST_ALREADY_RESOLVED",409);
       const response=String(b.response||"").trim();
       if(response.length<3) err("PARTICIPANT_RESPONSE_REQUIRED",400);
-      const item={id:uid("DEMO-PR"),attendanceId:r.id,userId:who.id,response,submittedAt:iso(),requestReviewId:latest.id};
+      const parsedImage=parseDemoEvidenceImage(b.evidenceImage);
+      if(!parsedImage.ok) err(parsedImage.error,400);
+      const image=parsedImage.value;
+      const item={
+        id:uid("DEMO-PR"),attendanceId:r.id,userId:who.id,response,
+        evidenceImageData:image?.dataUrl||null,evidenceImageMime:image?.mime||null,
+        evidenceImageName:image?.name||null,evidenceImageSha256:image?.sha256||null,
+        submittedAt:iso(),requestReviewId:latest.id
+      };
       state.participantResponses.push(item);
       r.finalEvidenceStatus="REVIEW_REQUIRED";
       save();
-      audit(who.id,"PARTICIPANT_EVIDENCE_RESPONSE","AttendanceRecord",r.id,{demo:true,response,requestReviewId:latest.id,submittedAt:item.submittedAt});
-      return {ok:true,participantResponse:item,workflowStatus:"READY_DECISION"};
+      audit(who.id,"PARTICIPANT_EVIDENCE_RESPONSE","AttendanceRecord",r.id,{
+        demo:true,response,requestReviewId:latest.id,submittedAt:item.submittedAt,
+        hasEvidenceImage:Boolean(image),evidenceImageSha256:image?.sha256||null
+      });
+      return {ok:true,participantResponse:sanitizeDemoParticipantResponse(item),workflowStatus:"READY_DECISION"};
     }
 
     m = p.match(/^\/api\/reviews\/([^/]+)$/);

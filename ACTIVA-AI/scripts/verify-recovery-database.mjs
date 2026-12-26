@@ -8,6 +8,7 @@ const EXPECTED_MIGRATIONS = [
   "20261001110000_external_blind_reviewer_sessions",
   "20261001133000_activity_research_classification",
   "20261001150000_guest_participation",
+  "20261226000000_late_checkin_assist",
 ];
 
 const EXPECTED_TABLES = [
