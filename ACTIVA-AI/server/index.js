@@ -1369,11 +1369,12 @@ function sanitizeParticipantResponsePublic(item) {
 
 function sanitizeAttendancePublic(row) {
   if (!row) return null;
-  const { checkinEvidenceImageData, participantResponses, ...rest } = row;
+  const { checkinEvidenceImageData, checkoutEvidenceImageData, participantResponses, ...rest } = row;
   const latestResponse = Array.isArray(participantResponses) ? participantResponses[0] || null : (row.participantResponse || null);
   return {
     ...rest,
     hasCheckinEvidenceImage: Boolean(checkinEvidenceImageData),
+    hasCheckoutEvidenceImage: Boolean(checkoutEvidenceImageData),
     participantResponse: sanitizeParticipantResponsePublic(latestResponse),
   };
 }
@@ -2423,7 +2424,7 @@ app.post("/api/attendance/checkin-assist", async (req, res) => {
 
 app.get("/api/attendance/:attendanceId/evidence-image", async (req, res) => {
   const source = String(req.query.source || "checkin").trim().toLowerCase();
-  if (!["checkin", "response"].includes(source)) {
+  if (!["checkin", "checkout", "response"].includes(source)) {
     return res.status(400).json({ ok: false, error: "INVALID_EVIDENCE_IMAGE_SOURCE" });
   }
   const attendance = await prisma.attendanceRecord.findUnique({
@@ -2455,6 +2456,19 @@ app.get("/api/attendance/:attendanceId/evidence-image", async (req, res) => {
       mime: attendance.checkinEvidenceImageMime,
       name: attendance.checkinEvidenceImageName,
       sha256: attendance.checkinEvidenceImageSha256,
+    });
+  }
+  if (source === "checkout") {
+    if (!attendance.checkoutEvidenceImageData) {
+      return res.status(404).json({ ok: false, error: "EVIDENCE_IMAGE_NOT_FOUND" });
+    }
+    return res.json({
+      ok: true,
+      source: "checkout",
+      dataUrl: attendance.checkoutEvidenceImageData,
+      mime: attendance.checkoutEvidenceImageMime,
+      name: attendance.checkoutEvidenceImageName,
+      sha256: attendance.checkoutEvidenceImageSha256,
     });
   }
 
@@ -2855,6 +2869,362 @@ app.post("/api/late-checkin-requests/:requestId/reject", async (req, res) => {
   });
 
   await audit(req, "LATE_CHECKIN_REQUEST_REJECTED", "LateCheckinRequest", item.id, {
+    activityId: item.activityId,
+    userId: item.userId,
+    reason,
+  });
+
+  res.json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(updated),
+  });
+});
+
+app.get("/api/early-checkout-requests", async (req, res) => {
+  const filters = [];
+  const activityId = String(req.query.activityId || "").trim();
+  const status = String(req.query.status || "").trim().toUpperCase();
+  if (activityId) filters.push({ activityId });
+  if (["PENDING", "APPROVED", "REJECTED"].includes(status)) filters.push({ status });
+
+  const where = filters.length ? { AND: filters } : {};
+  const rows = await prisma.earlyCheckoutRequest.findMany({
+    where,
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      reviewedBy: { select: { id: true, employeeId: true, name: true } },
+      attendance: { select: { id: true, checkinAt: true, checkoutAt: true, attendanceStatus: true } },
+      activity: {
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          startAt: true,
+          endAt: true,
+          checkoutOpenAt: true,
+          checkoutCloseAt: true,
+          organizerId: true,
+          pilotClosedAt: true,
+        },
+      },
+    },
+    orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
+    take: 200,
+  });
+
+  const visible = [];
+  for (const row of rows) {
+    const isSelf = row.userId === req.activaUser?.id;
+    const isAdmin = req.activaUser?.role === "ADMIN";
+    if (isSelf || isAdmin) {
+      visible.push({
+        ...sanitizeLateCheckinRequestPublic(row),
+        canDecide: Boolean(isAdmin && row.status === "PENDING" && !row.activity?.pilotClosedAt),
+      });
+      continue;
+    }
+    const isOperator = await canManageActivity(req, row.activity);
+    const isReviewer = await canReviewActivity(req, row.activityId);
+    if (isOperator || isReviewer) {
+      visible.push({
+        ...sanitizeLateCheckinRequestPublic(row),
+        canDecide: Boolean(isOperator && !isSelf && row.status === "PENDING" && !row.activity?.pilotClosedAt),
+      });
+    }
+  }
+
+  res.json({ ok: true, requests: visible });
+});
+
+app.post("/api/early-checkout-requests", async (req, res) => {
+  const b = req.body || {};
+  const attendanceId = String(b.attendanceId || "").trim();
+  if (!attendanceId) return res.status(400).json({ ok: false, error: "ATTENDANCE_ID_REQUIRED" });
+
+  const attendance = await prisma.attendanceRecord.findUnique({
+    where: { id: attendanceId },
+    include: { activity: true },
+  });
+  if (!attendance) return res.status(404).json({ ok: false, error: "ATTENDANCE_NOT_FOUND" });
+  if (attendance.userId !== req.activaUser?.id) {
+    return res.status(403).json({
+      ok: false,
+      error: "CHECKOUT_SELF_ONLY",
+      note: "Participants can only submit early/exception check-out requests for their own attendance record.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, attendance.activityId))) return;
+  if (attendance.isVoided) return res.status(409).json({ ok: false, error: "ATTENDANCE_VOIDED" });
+  if (!attendance.checkinAt) return res.status(409).json({ ok: false, error: "CHECKIN_REQUIRED" });
+  if (attendance.checkoutAt) {
+    return res.status(409).json({
+      ok: false,
+      error: "ALREADY_CHECKED_OUT",
+      checkoutAt: attendance.checkoutAt,
+    });
+  }
+
+  const now = new Date();
+  const windowState = checkoutWindowState(attendance.activity, now);
+  if (windowState.code === "QR_CHECKOUT_OPEN") {
+    return res.status(409).json({
+      ok: false,
+      error: "QR_CHECKOUT_STILL_OPEN",
+      checkoutOpenAt: new Date(windowState.checkoutOpenAt).toISOString(),
+      checkoutCloseAt: new Date(windowState.checkoutCloseAt).toISOString(),
+      note: "Normal Check-out QR window is currently open. Please scan Dynamic Check-out QR directly.",
+    });
+  }
+
+  const category = normalizeCheckinExceptionCategory(b.category);
+  if (!category) {
+    return res.status(400).json({ ok: false, error: "INVALID_CHECKOUT_EXCEPTION_CATEGORY" });
+  }
+  const reason = String(b.reason || "").trim();
+  if (reason.length < 10) {
+    return res.status(400).json({ ok: false, error: "CHECKOUT_EXCEPTION_REASON_REQUIRED" });
+  }
+  const parsedImage = parseEvidenceImage(b.evidenceImage);
+  if (!parsedImage.ok) {
+    return res.status(400).json({ ok: false, error: parsedImage.error });
+  }
+  const image = parsedImage.value;
+
+  const pending = await prisma.earlyCheckoutRequest.findFirst({
+    where: { attendanceId: attendance.id, status: "PENDING" },
+  });
+  if (pending) {
+    return res.status(409).json({
+      ok: false,
+      error: "EARLY_CHECKOUT_REQUEST_ALREADY_PENDING",
+      requestId: pending.id,
+    });
+  }
+
+  const created = await prisma.earlyCheckoutRequest.create({
+    data: {
+      attendanceId: attendance.id,
+      activityId: attendance.activityId,
+      userId: req.activaUser.id,
+      category,
+      reason,
+      evidenceImageData: image?.dataUrl || null,
+      evidenceImageMime: image?.mime || null,
+      evidenceImageName: image?.name || null,
+      evidenceImageSha256: image?.sha256 || null,
+      status: "PENDING",
+      requestedAt: now,
+    },
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      activity: { select: { id: true, title: true } },
+      attendance: { select: { id: true, checkinAt: true } },
+    },
+  });
+
+  await audit(req, "EARLY_CHECKOUT_REQUESTED", "EarlyCheckoutRequest", created.id, {
+    attendanceId: attendance.id,
+    activityId: attendance.activityId,
+    userId: req.activaUser.id,
+    category,
+    reason,
+    checkoutWindowState: windowState.code,
+    hasEvidenceImage: Boolean(image),
+    evidenceImageSha256: image?.sha256 || null,
+  });
+
+  res.status(201).json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(created),
+    windowState: windowState.code,
+  });
+});
+
+app.get("/api/early-checkout-requests/:requestId/evidence-image", async (req, res) => {
+  const item = await prisma.earlyCheckoutRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "EARLY_CHECKOUT_REQUEST_NOT_FOUND" });
+
+  const isOwner = item.userId === req.activaUser?.id;
+  const isAdmin = req.activaUser?.role === "ADMIN";
+  const isOperator = await canManageActivity(req, item.activity);
+  const isReviewer = await canReviewActivity(req, item.activityId);
+  if (!isOwner && !isAdmin && !isOperator && !isReviewer) {
+    return res.status(403).json({ ok: false, error: "EVIDENCE_IMAGE_FORBIDDEN" });
+  }
+  if (!item.evidenceImageData) {
+    return res.status(404).json({ ok: false, error: "EVIDENCE_IMAGE_NOT_FOUND" });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ok: true,
+    dataUrl: item.evidenceImageData,
+    mime: item.evidenceImageMime,
+    name: item.evidenceImageName,
+    sha256: item.evidenceImageSha256,
+  });
+});
+
+app.post("/api/early-checkout-requests/:requestId/approve", async (req, res) => {
+  const item = await prisma.earlyCheckoutRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: true, attendance: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "EARLY_CHECKOUT_REQUEST_NOT_FOUND" });
+  if (!(req.activaUser?.role === "ADMIN" || await canManageActivity(req, item.activity))) {
+    return res.status(403).json({
+      ok: false,
+      error: "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",
+      note: "Approving an early check-out request requires Owner, Co-organizer, or Admin operational authority.",
+    });
+  }
+  if (item.userId === req.activaUser?.id && req.activaUser?.role !== "ADMIN") {
+    return res.status(409).json({
+      ok: false,
+      error: "SELF_APPROVAL_FORBIDDEN",
+      note: "You cannot approve your own early check-out request. Ask another Co-organizer or Admin to confirm.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, item.activityId))) return;
+  if (item.status !== "PENDING") {
+    return res.status(409).json({
+      ok: false,
+      error: "EARLY_CHECKOUT_REQUEST_ALREADY_DECIDED",
+      status: item.status,
+    });
+  }
+  const current = item.attendance;
+  if (!current || current.isVoided) return res.status(409).json({ ok: false, error: "ATTENDANCE_VOIDED" });
+  if (!current.checkinAt) return res.status(409).json({ ok: false, error: "CHECKIN_REQUIRED" });
+  if (current.checkoutAt) return res.status(409).json({ ok: false, error: "ALREADY_CHECKED_OUT", checkoutAt: current.checkoutAt });
+
+  const now = new Date();
+  // Anti-gaming: record actual leave request timestamp (clamped between checkinAt and now)
+  // so delayed organizer approval never inflates attendance duration.
+  const minMs = new Date(current.checkinAt).getTime();
+  const reqMs = new Date(item.requestedAt).getTime();
+  const clampedMs = Math.max(minMs, Math.min(now.getTime(), reqMs));
+  const checkoutAt = new Date(clampedMs);
+  const durationMinutes = Math.max(0, Math.round((checkoutAt.getTime() - minMs) / 60000));
+  const expectedMinutes = Math.max(1, Math.round((item.activity.endAt.getTime() - item.activity.startAt.getTime()) / 60000));
+  const attendancePercentage = Math.min(100, (durationMinutes / expectedMinutes) * 100);
+  const windowState = checkoutWindowState(item.activity, checkoutAt);
+  const nextAttendanceStatus = windowState.code === "QR_CHECKOUT_NOT_OPEN" ? "EARLY_LEAVE" : "CHECKED_OUT";
+  const note = String(req.body?.note || "").trim() || null;
+
+  const { updatedRequest, attendanceRow } = await prisma.$transaction(async (tx) => {
+    const attendanceRow = await tx.attendanceRecord.update({
+      where: { id: current.id },
+      data: {
+        checkoutAt,
+        checkoutQrValid: false,
+        checkoutMethod: "STAFF_ASSISTED",
+        checkoutExceptionCategory: item.category,
+        checkoutExceptionReason: item.reason,
+        checkoutEvidenceImageData: item.evidenceImageData || null,
+        checkoutEvidenceImageMime: item.evidenceImageMime || null,
+        checkoutEvidenceImageName: item.evidenceImageName || null,
+        checkoutEvidenceImageSha256: item.evidenceImageSha256 || null,
+        durationMinutes,
+        attendancePercentage,
+        attendanceStatus: nextAttendanceStatus,
+        finalEvidenceStatus: null,
+      },
+    });
+    await tx.consistencyResult.deleteMany({ where: { attendanceId: current.id } });
+    const updatedRequest = await tx.earlyCheckoutRequest.update({
+      where: { id: item.id },
+      data: {
+        status: "APPROVED",
+        reviewedById: req.activaUser.id,
+        reviewedAt: now,
+        decisionNote: note,
+      },
+      include: {
+        user: { select: { id: true, employeeId: true, name: true } },
+        reviewedBy: { select: { id: true, employeeId: true, name: true } },
+        activity: { select: { id: true, title: true } },
+      },
+    });
+    return { updatedRequest, attendanceRow };
+  });
+
+  if (current.finalEvidenceStatus) {
+    await audit(req, "FINAL_DECISION_INVALIDATED", "AttendanceRecord", attendanceRow.id, {
+      previousFinal: current.finalEvidenceStatus,
+      reason: "EARLY_CHECKOUT_REQUEST_APPROVED",
+    });
+  }
+  await audit(req, "EARLY_CHECKOUT_REQUEST_APPROVED", "EarlyCheckoutRequest", item.id, {
+    attendanceId: attendanceRow.id,
+    activityId: item.activityId,
+    userId: item.userId,
+    category: item.category,
+    checkoutAt: checkoutAt.toISOString(),
+    attendanceStatus: nextAttendanceStatus,
+    durationMinutes,
+    attendancePercentage,
+    checkoutWindowState: windowState.code,
+    note,
+    hasEvidenceImage: Boolean(item.evidenceImageData),
+    evidenceImageSha256: item.evidenceImageSha256 || null,
+  });
+
+  res.json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(updatedRequest),
+    attendance: sanitizeAttendancePublic(attendanceRow),
+    windowState: windowState.code,
+  });
+});
+
+app.post("/api/early-checkout-requests/:requestId/reject", async (req, res) => {
+  const item = await prisma.earlyCheckoutRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "EARLY_CHECKOUT_REQUEST_NOT_FOUND" });
+  if (!(req.activaUser?.role === "ADMIN" || await canManageActivity(req, item.activity))) {
+    return res.status(403).json({
+      ok: false,
+      error: "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",
+      note: "Rejecting an early check-out request requires Owner, Co-organizer, or Admin operational authority.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, item.activityId))) return;
+  if (item.status !== "PENDING") {
+    return res.status(409).json({
+      ok: false,
+      error: "EARLY_CHECKOUT_REQUEST_ALREADY_DECIDED",
+      status: item.status,
+    });
+  }
+
+  const reason = String(req.body?.reason || "").trim();
+  if (reason.length < 5) {
+    return res.status(400).json({ ok: false, error: "REJECT_REASON_REQUIRED" });
+  }
+
+  const updated = await prisma.earlyCheckoutRequest.update({
+    where: { id: item.id },
+    data: {
+      status: "REJECTED",
+      reviewedById: req.activaUser.id,
+      reviewedAt: new Date(),
+      decisionNote: reason,
+    },
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      reviewedBy: { select: { id: true, employeeId: true, name: true } },
+      activity: { select: { id: true, title: true } },
+    },
+  });
+
+  await audit(req, "EARLY_CHECKOUT_REQUEST_REJECTED", "EarlyCheckoutRequest", item.id, {
+    attendanceId: item.attendanceId,
     activityId: item.activityId,
     userId: item.userId,
     reason,

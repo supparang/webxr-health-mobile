@@ -642,4 +642,239 @@ assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUESTED"
 assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUEST_APPROVED" && x.entityId === reqId));
 assert((finalAudit.logs || []).some((x) => x.action === "LATE_CHECKIN_REQUEST_REJECTED" && x.entityId === t002Req.request.id));
 
-console.log("ACTIVA-AI V1.0.18 Staff-Assisted & Self-Request Late Check-in tests passed");
+// 4. Self-Request Early Check-out + Organizer 1-Click Approve / Reject workflow
+const t001AttId = approved.attendance.id;
+const earlyCoReason = "ติดงานสอน/คุมสอบ: วิชา CSAI3102 หมู่ 101 • เวลา/ห้อง 13.00–15.00 น. ห้อง 15305";
+
+// Guard: Cannot submit early checkout request on behalf of another participant
+await expectError(
+  "/api/early-checkout-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      attendanceId: t001AttId,
+      category: "TEACHING",
+      reason: earlyCoReason,
+    }),
+  },
+  "T002",
+  403,
+  "CHECKOUT_SELF_ONLY"
+);
+
+// Guard: Cannot submit early checkout request while normal Check-out QR window is open
+const openCoAct = await api.request(
+  "/api/activities",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      title: "กิจกรรมที่เปิด Check-out QR อยู่",
+      category: "TRAINING",
+      location: "ห้องประชุม 5",
+      startAt: new Date(now - 90 * 60000).toISOString(),
+      endAt: new Date(now + 15 * 60000).toISOString(),
+      checkinOpenAt: new Date(now - 105 * 60000).toISOString(),
+      checkinCloseAt: new Date(now - 60 * 60000).toISOString(),
+      checkoutOpenAt: new Date(now - 10 * 60000).toISOString(),
+      checkoutCloseAt: new Date(now + 20 * 60000).toISOString(),
+      participationMode: "OPEN",
+      policy: {},
+    }),
+  },
+  "ORG001"
+);
+const openCoAtt = await api.request(
+  "/api/attendance/checkin-assist",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId: openCoAct.activity.id,
+      userId: "T001",
+      category: "TEACHING",
+      reason: "ติดงานสอนคาบเช้า 09.00-10.30 น. ห้อง 15201",
+    }),
+  },
+  "ORG001"
+);
+await expectError(
+  "/api/early-checkout-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      attendanceId: openCoAtt.attendance.id,
+      category: "TEACHING",
+      reason: earlyCoReason,
+    }),
+  },
+  "T001",
+  409,
+  "QR_CHECKOUT_STILL_OPEN"
+);
+
+// Happy path: T001 submits Early Check-out Request before checkoutOpenAt with attached timetable image
+const earlyReqCreated = await api.request(
+  "/api/early-checkout-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      attendanceId: t001AttId,
+      category: "TEACHING",
+      reason: earlyCoReason,
+      evidenceImage: { dataUrl: tinyPngDataUrl, name: "t001-afternoon-class.png" },
+    }),
+  },
+  "T001"
+);
+assert.equal(earlyReqCreated.ok, true);
+assert.equal(earlyReqCreated.request.status, "PENDING");
+assert.equal(earlyReqCreated.request.category, "TEACHING");
+assert.equal(earlyReqCreated.request.hasEvidenceImage, true);
+assert.equal(earlyReqCreated.request.evidenceImageData, undefined);
+const earlyReqId = earlyReqCreated.request.id;
+
+// Duplicate pending early checkout request blocked
+await expectError(
+  "/api/early-checkout-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      attendanceId: t001AttId,
+      category: "TEACHING",
+      reason: earlyCoReason,
+    }),
+  },
+  "T001",
+  409,
+  "EARLY_CHECKOUT_REQUEST_ALREADY_PENDING"
+);
+
+// Privacy scoping: T002 cannot see T001's early checkout request or image
+const t002EarlyList = await api.request("/api/early-checkout-requests", { method: "GET" }, "T002");
+assert(!(t002EarlyList.requests || []).some((x) => x.id === earlyReqId), "Unrelated participant must not see another user's early checkout request");
+await expectError(
+  `/api/early-checkout-requests/${encodeURIComponent(earlyReqId)}/evidence-image`,
+  { method: "GET" },
+  "T002",
+  403,
+  "EVIDENCE_IMAGE_FORBIDDEN"
+);
+
+// Organizer can view pending request and image
+const orgEarlyList = await api.request(`/api/early-checkout-requests?activityId=${encodeURIComponent(activityId)}`, { method: "GET" }, "ORG001");
+const pendingEarlyForOrg = (orgEarlyList.requests || []).find((x) => x.id === earlyReqId);
+assert(pendingEarlyForOrg && pendingEarlyForOrg.canDecide === true, "Organizer must see pending early checkout request with canDecide=true");
+const earlyReqImg = await api.request(
+  `/api/early-checkout-requests/${encodeURIComponent(earlyReqId)}/evidence-image`,
+  { method: "GET" },
+  "ORG001"
+);
+assert.equal(earlyReqImg.ok, true);
+assert.equal(earlyReqImg.name, "t001-afternoon-class.png");
+
+// RBAC: Participant and Reviewer-only STAFF cannot approve
+await expectError(
+  `/api/early-checkout-requests/${encodeURIComponent(earlyReqId)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "T001",
+  403,
+  "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"
+);
+await expectError(
+  `/api/early-checkout-requests/${encodeURIComponent(earlyReqId)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "STF001",
+  403,
+  "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"
+);
+
+// Approve path: ORG001 approves T001's early checkout request -> AttendanceRecord gets EARLY_LEAVE + STAFF_ASSISTED + copied checkout image
+const approvedEarly = await api.request(
+  `/api/early-checkout-requests/${encodeURIComponent(earlyReqId)}/approve`,
+  { method: "POST", body: JSON.stringify({ note: "ยืนยันอาจารย์แจ้งขอออกก่อนเวลาไปสอนจริง" }) },
+  "ORG001"
+);
+assert.equal(approvedEarly.ok, true);
+assert.equal(approvedEarly.request.status, "APPROVED");
+assert.equal(approvedEarly.attendance.attendanceStatus, "EARLY_LEAVE");
+assert.equal(approvedEarly.attendance.checkoutMethod, "STAFF_ASSISTED");
+assert.equal(approvedEarly.attendance.checkoutQrValid, false);
+assert.equal(approvedEarly.attendance.checkoutExceptionCategory, "TEACHING");
+assert.equal(approvedEarly.attendance.checkoutExceptionReason, earlyCoReason);
+assert.equal(approvedEarly.attendance.hasCheckoutEvidenceImage, true);
+assert.equal(approvedEarly.attendance.checkoutEvidenceImageData, undefined);
+
+// Copied checkout evidence image is viewable by Reviewer and blocked for unrelated user
+await expectError(
+  `/api/attendance/${encodeURIComponent(t001AttId)}/evidence-image?source=checkout`,
+  { method: "GET" },
+  "T002",
+  403,
+  "EVIDENCE_IMAGE_FORBIDDEN"
+);
+const copiedCheckoutImg = await api.request(
+  `/api/attendance/${encodeURIComponent(t001AttId)}/evidence-image?source=checkout`,
+  { method: "GET" },
+  "STF001"
+);
+assert.equal(copiedCheckoutImg.ok, true);
+assert.equal(copiedCheckoutImg.name, "t001-afternoon-class.png");
+
+// Evidence evaluation flags STAFF_ASSISTED_CHECKOUT -> REVIEW_REQUIRED
+const earlyEval = await api.request(
+  `/api/evidence/${encodeURIComponent(t001AttId)}/evaluate`,
+  { method: "POST" },
+  "STF001"
+);
+assert.equal(earlyEval.result.status, "REVIEW_REQUIRED");
+assert(earlyEval.result.reasonCodes.includes("STAFF_ASSISTED_CHECKOUT"));
+
+// Self-approval guard & Reject path: ADM001 approves ORG001's late request -> ORG001 submits own early checkout request
+const orgApprovedLate = await api.request(
+  `/api/late-checkin-requests/${encodeURIComponent(orgSelfReq.request.id)}/approve`,
+  { method: "POST", body: JSON.stringify({ note: "แอดมินยืนยันผู้จัดมาถึงแล้ว" }) },
+  "ADM001"
+);
+const orgAttId = orgApprovedLate.attendance.id;
+const orgSelfEarly = await api.request(
+  "/api/early-checkout-requests",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      attendanceId: orgAttId,
+      category: "OFFICIAL_DUTY",
+      reason: "ติดประชุมด่วนคณะกรรมการวิชาการเวลา 13.00 น.",
+    }),
+  },
+  "ORG001"
+);
+await expectError(
+  `/api/early-checkout-requests/${encodeURIComponent(orgSelfEarly.request.id)}/approve`,
+  { method: "POST", body: JSON.stringify({}) },
+  "ORG001",
+  409,
+  "SELF_APPROVAL_FORBIDDEN"
+);
+
+// Reject path: ADM001 rejects ORG001's early checkout request -> checkoutAt remains null
+const rejectedEarly = await api.request(
+  `/api/early-checkout-requests/${encodeURIComponent(orgSelfEarly.request.id)}/reject`,
+  { method: "POST", body: JSON.stringify({ reason: "รอสแกน Check-out QR ตามรอบปกติของกิจกรรม" }) },
+  "ADM001"
+);
+assert.equal(rejectedEarly.ok, true);
+assert.equal(rejectedEarly.request.status, "REJECTED");
+const orgAttAfterReject = (await api.request(`/api/attendance?activityId=${encodeURIComponent(activityId)}`, { method: "GET" }, "ADM001"))
+  .attendance.find((x) => x.id === orgAttId);
+assert.equal(orgAttAfterReject?.checkoutAt || null, null, "Rejected early checkout request must not set checkoutAt");
+
+// Audit Trail contains Early Check-out actions without raw image data
+const earlyAuditRes = await api.request("/api/audit", { method: "GET" }, "ADM001");
+const earlyReqAudit = (earlyAuditRes.logs || []).find(
+  (x) => x.action === "EARLY_CHECKOUT_REQUESTED" && x.entityId === earlyReqId
+);
+assert(earlyReqAudit, "Audit trail must record EARLY_CHECKOUT_REQUESTED");
+assert.equal(earlyReqAudit.metadata?.evidenceImageData, undefined);
+assert((earlyAuditRes.logs || []).some((x) => x.action === "EARLY_CHECKOUT_REQUEST_APPROVED" && x.entityId === earlyReqId));
+assert((earlyAuditRes.logs || []).some((x) => x.action === "EARLY_CHECKOUT_REQUEST_REJECTED" && x.entityId === orgSelfEarly.request.id));
+
+console.log("ACTIVA-AI V1.0.19 Staff-Assisted Late Check-in & Self-Request Early Check-out tests passed");
