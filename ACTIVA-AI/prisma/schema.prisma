@@ -305,6 +305,8 @@ model AttendanceRecord {
   guestParticipantId    String?               @unique
   guestParticipant      GuestParticipant?     @relation(fields: [guestParticipantId], references: [id], onDelete: Cascade)
   checkinAt             DateTime?
+  checkinMethod         String?
+  checkinExceptionReason String?
   checkoutAt            DateTime?
   checkoutQrValid       Boolean               @default(false)
   checkoutMethod        String?

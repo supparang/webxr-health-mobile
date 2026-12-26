@@ -767,6 +767,9 @@
       if (d.ratio == null) missing.push("MISSING_DURATION");
       else if (d.ratio < Number(p.minDurationRatio || 0)) reasons.push("SHORT_DURATION");
     }
+    if (r.checkinAt && r.checkinMethod === "STAFF_ASSISTED_LATE") {
+      reasons.push("STAFF_ASSISTED_LATE_CHECKIN");
+    }
     if (r.checkoutAt && !r.checkoutQrValid) {
       reasons.push(r.checkoutMethod==="STAFF_ASSISTED" ? "STAFF_ASSISTED_CHECKOUT" : "CHECKOUT_QR_NOT_VERIFIED");
     }
@@ -1328,7 +1331,8 @@
         throw e;
       }
       const createdAt=iso();
-      const r = {id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,checkoutAt:null,
+      const r = {id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,
+        checkinMethod:"DYNAMIC_QR",checkinExceptionReason:null,checkoutAt:null,
         attendanceStatus:"CHECKED_IN",qrValid:true,identityVerified:true,signatureVerified:false,
         scanAttempts:1,staffVerification:null,consistencyResult:null,finalEvidenceStatus:null,
         checkoutQrValid:false,checkoutMethod:null,checkoutExceptionReason:null,
@@ -1342,6 +1346,66 @@
       });
       save();
       return {ok:true,attendance:hydrateAttendance(r)};
+    }
+
+    if (p === "/api/attendance/checkin-assist" && method === "POST") {
+      const activityId=String(b.activityId||"").trim();
+      if(!activityId) err("ACTIVITY_ID_REQUIRED",400);
+      const a=activity(activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      ensureDemoActivityMutable(a);
+
+      const now=new Date();
+      const windowState=checkinWindowState(a,now.getTime());
+      if(windowState.code==="QR_CHECKIN_NOT_OPEN"){
+        const e=new Error("QR_CHECKIN_NOT_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_NOT_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(windowState.code==="QR_CHECKIN_OPEN"){
+        const e=new Error("QR_CHECKIN_STILL_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_STILL_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(now.getTime()>new Date(a.endAt).getTime()){
+        const e=new Error("ACTIVITY_ALREADY_ENDED");e.status=409;
+        e.data={ok:false,error:"ACTIVITY_ALREADY_ENDED",endAt:a.endAt};
+        throw e;
+      }
+
+      const reason=String(b.reason||"").trim();
+      if(reason.length<10) err("CHECKIN_EXCEPTION_REASON_REQUIRED",400);
+
+      const u=actor(b.userId); if(!u) err("USER_NOT_FOUND",404);
+      if(u.status!=="ACTIVE") err("USER_INACTIVE",409);
+
+      let participationAllowed=a.participationMode==="OPEN"||!a.participationMode;
+      if(a.participationMode==="ROSTER") participationAllowed=(a.participants||[]).some(x=>x.userId===u.id&&x.status!=="CANCELLED");
+      if(a.participationMode==="GROUP") participationAllowed=Boolean(u.department?.code&&(a.allowedDepartmentCodes||[]).includes(u.department.code));
+      if(!participationAllowed) err("ACTIVITY_PARTICIPATION_NOT_ALLOWED",403);
+
+      const existing=state.attendance.find(r=>r.activityId===a.id&&r.userId===u.id&&!r.isVoided);
+      if(existing){
+        const code=existing.checkoutAt?"ACTIVITY_ALREADY_COMPLETED":"ALREADY_CHECKED_IN";
+        const e=new Error(code);e.status=409;
+        e.data={ok:false,error:code,attendanceId:existing.id,checkinAt:existing.checkinAt,checkoutAt:existing.checkoutAt,attendanceStatus:existing.attendanceStatus};
+        throw e;
+      }
+
+      const createdAt=now.toISOString();
+      const lateMinutes=Math.max(0,Math.round((now.getTime()-new Date(windowState.checkinCloseAt).getTime())/60000));
+      const r={id:uid("DEMO-ATT"),activityId:a.id,userId:u.id,createdAt,checkinAt:createdAt,
+        checkinMethod:"STAFF_ASSISTED_LATE",checkinExceptionReason:reason,checkoutAt:null,
+        attendanceStatus:"LATE",qrValid:false,identityVerified:true,signatureVerified:false,
+        scanAttempts:0,staffVerification:null,consistencyResult:null,finalEvidenceStatus:null,
+        checkoutQrValid:false,checkoutMethod:null,checkoutExceptionReason:null,
+        captureSource:"STAFF_ASSISTED_LATE",syntheticTest:false};
+      state.attendance.unshift(r);
+      audit(who.id,"STAFF_ASSISTED_LATE_CHECKIN","AttendanceRecord",r.id,{
+        demo:true,activityId:a.id,userId:u.id,reason,checkinWindowState:windowState.code,lateMinutes
+      });
+      save();
+      return {ok:true,attendance:hydrateAttendance(r),exception:true,windowState:windowState.code,lateMinutes};
     }
 
     m = p.match(/^\/api\/attendance\/([^/]+)\/checkout$/);

@@ -125,6 +125,7 @@ jobs:
           node --check tests/empirical-gate.mjs
           node --check server/source-revision.js
           node --check tests/source-revision.mjs
+          node --check tests/late-checkin-assist.mjs
           node --check blind-review.js
 
       - name: Authentication readiness guard
@@ -217,6 +218,9 @@ jobs:
 
       - name: Demo release guard regression test
         run: node tests/demo-release-guard.mjs
+
+      - name: Staff-Assisted Late Check-in regression test
+        run: npm run test:late-checkin
 
       - name: Setup Python for ML pipeline
         uses: actions/setup-python@v5

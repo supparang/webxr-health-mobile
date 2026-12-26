@@ -2448,6 +2448,8 @@
       RETIRED:"ยุติการใช้",
       CHECKED_IN:"เช็กอินแล้ว",
       CHECKED_OUT:"เช็กเอาต์แล้ว",
+      LATE:"มาสาย (กรณีพิเศษ)",
+      EARLY_LEAVE:"ออกก่อนเวลา",
       ACTIVE:"กำลังเข้าร่วม"
     };
     return labels[s] || s;
@@ -2456,7 +2458,7 @@
   function statusBadge(status) {
     const s = status || "NOT_EVALUATED";
     const cls = ["VERIFIED","COMPLETE","CONSISTENT","APPROVED","DEPLOYED","LOCKED"].includes(s) ? "s-ok" :
-      ["OVERRIDE_VERIFIED","INCOMPLETE","ADJUDICATED","EVALUATED"].includes(s) ? "s-warn" :
+      ["OVERRIDE_VERIFIED","INCOMPLETE","ADJUDICATED","EVALUATED","LATE","EARLY_LEAVE"].includes(s) ? "s-warn" :
       ["REVIEW_REQUIRED","REJECTED","INCONSISTENT"].includes(s) ? "s-bad" : "s-info";
     return '<span class="status '+cls+'" title="'+esc(s)+'" data-code="'+esc(s)+'">'+esc(statusLabel(s))+'</span>';
   }
@@ -2492,6 +2494,7 @@
       MISSING_DURATION:"ไม่มีข้อมูลระยะเวลา",
       MISSING_STAFF_VERIFICATION:"ยังไม่มีการยืนยันโดยเจ้าหน้าที่",
       MISSING_SIGNATURE:"ยังไม่มีหลักฐานลายเซ็น",
+      STAFF_ASSISTED_LATE_CHECKIN:"Check-in มาสายแบบเจ้าหน้าที่ช่วย (ติดภารกิจ/กรณีพิเศษ) ต้องตรวจสอบเหตุผล",
       CHECKOUT_QR_NOT_VERIFIED:"Check-out ไม่ได้ยืนยันด้วย Dynamic QR",
       STAFF_ASSISTED_CHECKOUT:"Check-out แบบเจ้าหน้าที่ช่วย ต้องตรวจสอบเหตุผล",
       DUPLICATE_SCAN:"พบการสแกนซ้ำ",
@@ -2586,6 +2589,8 @@
           '<span><b>ผลสุดท้าย</b>'+statusBadge(finalStatusOf(r))+'</span>'+
         '</div>'+
         '<div class="compact-reason"><b>เหตุผล/ข้อสังเกต:</b> '+esc(evidenceReasonText(reasons)||"ไม่มี")+'</div>'+
+        (r.checkinExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-in มาสาย:</b> '+esc(r.checkinExceptionReason)+'</div>':'')+
+        (r.checkoutExceptionReason?'<div class="compact-reason"><b>เหตุผล Check-out กรณีพิเศษ:</b> '+esc(r.checkoutExceptionReason)+'</div>':'')+
         (actionButtons?'<div class="actions compact-actions">'+
           '<button class="btn mini secondary dashManageBtn" data-id="'+r.id+'">จัดการรายการ</button>'+
           '<button class="btn mini primary dashEvalBtn" data-id="'+r.id+'" '+(!r.checkoutAt?'disabled title="รอ Check-out ก่อนประเมินหลักฐาน"':(r.staffVerification?"":"title=\"ยังไม่มีการยืนยันโดยเจ้าหน้าที่\""))+'>'+(!r.checkoutAt?'รอ Check-out':'ประเมินหลักฐาน')+'</button>'+
@@ -2621,11 +2626,12 @@
   async function renderAttendance(v) {
     showLoading(v);
     const [activities, users, rows] = await Promise.all([loadActivities(), loadUsers(), loadAttendance()]);
-    const currentAttendanceUser = users.find(u =>
-      u.status === "ACTIVE" &&
-      (u.id === session.id || u.employeeId === session.employeeId)
+    const activeUsers = users.filter(u => u.status === "ACTIVE");
+    const currentAttendanceUser = activeUsers.find(u =>
+      u.id === session.id || u.employeeId === session.employeeId
     ) || null;
     const participants = currentAttendanceUser ? [currentAttendanceUser] : [];
+    const showLateAssist = can("ADMIN") || canManageActivities();
     let qrScanner = null;
     let scannerBusy = false;
     let checkoutScanner = null;
@@ -2650,7 +2656,24 @@
         '<div id="qrScanMsg"></div>'+
       '</div>'+
       '<div class="field token-fallback" id="tokenField" hidden style="margin-top:10px"><label>Dynamic QR Token</label><textarea id="ciToken" placeholder="วาง token จาก Dynamic QR"></textarea></div>'+
-      '<div class="actions"><button class="btn secondary" id="ciBtn">ยืนยัน Check-in จาก Token</button></div><div id="ciMsg"></div></div>'+
+      '<div class="actions"><button class="btn secondary" id="ciBtn">ยืนยัน Check-in จาก Token</button></div><div id="ciMsg"></div>'+
+      (showLateAssist
+        ? '<details id="lateCheckinPanel" class="attendance-compact" style="margin-top:14px">'+
+            '<summary><b>Check-in มาสายกรณีพิเศษ (ติดภารกิจ / เลยเวลา Check-in)</b></summary>'+
+            '<div class="compact-detail">'+
+              '<div class="field"><label>บุคลากรที่มาสาย (ติดภารกิจ)</label><select id="ciAssistUser">'+
+                activeUsers.map(u => '<option value="'+esc(u.employeeId)+'">'+esc(u.employeeId+" • "+u.name)+'</option>').join("")+
+              '</select></div>'+
+              '<div class="field" style="margin-top:10px"><label>เหตุผลมาสาย / ภารกิจที่อ้างอิง <span class="required">*</span></label>'+
+                '<textarea id="ciAssistReason" placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร เช่น ติดภารกิจราชการด่วน (อ้างอิงหนังสือ/คำสั่ง ...)"></textarea>'+
+              '</div>'+
+              '<div class="actions"><button class="btn warn" id="assistCheckinBtn">บันทึก Check-in มาสาย (กรณีพิเศษ)</button></div>'+
+              '<div class="hint">ใช้ได้เฉพาะหลังเลยเวลาปิด Check-in และกิจกรรมยังไม่สิ้นสุด เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้ รายการจะถูกตั้งสถานะมาสายและบังคับเข้าคิว Human Review เสมอพร้อม Audit Trail</div>'+
+              '<div id="ciAssistMsg"></div>'+
+            '</div>'+
+          '</details>'
+        : '')+
+      '</div>'+
       '<div class="panel" id="recordActionsPanel"><h2>Check-out / Reviewer Verification</h2>'+
       '<div class="field"><label>รายการเข้าร่วม</label><select id="coRecord">'+
         (rows.length
@@ -2705,6 +2728,7 @@
     function syncCheckinActions(){
       const activity=activities.find(a=>a.id===ciActivitySelect?.value)||null;
       const immutable=Boolean(activity?.pilotClosedAt);
+      const canOperateActivity=Boolean(activity&&(can("ADMIN")||canManageActivityClient(activity)));
       const lockMsg=document.getElementById("ciLockMsg");
       const controls=[
         document.getElementById("scanQrBtn"),
@@ -2716,6 +2740,17 @@
         control.disabled=immutable;
         control.title=immutable?"กิจกรรมปิดแบบ Immutable แล้ว ไม่สามารถบันทึก Check-in เพิ่มได้":"";
       });
+      const assistBtn=document.getElementById("assistCheckinBtn");
+      const assistUser=document.getElementById("ciAssistUser");
+      const assistReason=document.getElementById("ciAssistReason");
+      if(assistBtn){
+        assistBtn.disabled=immutable||!canOperateActivity||!activeUsers.length;
+        assistBtn.title=immutable
+          ? "กิจกรรมปิดแบบ Immutable แล้ว ไม่สามารถบันทึก Check-in เพิ่มได้"
+          : (!canOperateActivity ? "เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้เท่านั้น" : "");
+      }
+      if(assistUser) assistUser.disabled=immutable||!canOperateActivity;
+      if(assistReason) assistReason.disabled=immutable||!canOperateActivity;
       if(lockMsg){
         lockMsg.innerHTML=immutable
           ? '<div class="alert info"><b>กิจกรรมปิดแบบ Immutable แล้ว</b><br>Check-in/Check-out และหลักฐานของกิจกรรมนี้ถูกล็อกเพื่อรักษา Audit Trail</div>'
@@ -2901,7 +2936,7 @@
           msg.innerHTML = '<div class="alert warn"><b>ยังไม่ถึงเวลา Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
           await stopScanner();
         } else if (e?.message === "QR_CHECKIN_CLOSED") {
-          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากมีเหตุจำเป็นให้ติดต่อผู้จัดกิจกรรม/เจ้าหน้าที่</div>';
+          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากติดภารกิจหรือมีเหตุจำเป็น ให้ติดต่อผู้จัดกิจกรรมหรือผู้ดูแลระบบเพื่อบันทึก Check-in มาสาย (กรณีพิเศษ)</div>';
           await stopScanner();
         } else if (e?.message === "INVALID_OR_EXPIRED_DEMO_QR" || e?.message === "TOKEN_EXPIRED") {
           msg.innerHTML = '<div class="alert warn"><b>QR ใช้ไม่ได้หรือหมดอายุ</b><br>ให้สแกน Dynamic QR ใบล่าสุดอีกครั้ง</div>';
@@ -2921,6 +2956,55 @@
       dashboardState.page=1;
       renderAttendanceDashboard();
     });
+
+    const assistCheckinBtn=document.getElementById("assistCheckinBtn");
+    if(assistCheckinBtn) assistCheckinBtn.onclick=async()=>{
+      const activityId=document.getElementById("ciAct")?.value;
+      const userId=document.getElementById("ciAssistUser")?.value;
+      const reason=String(document.getElementById("ciAssistReason")?.value||"").trim();
+      const msg=document.getElementById("ciAssistMsg");
+      if(!activityId||!userId){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาเลือกกิจกรรมและบุคลากรที่มาสาย</div>';
+        return;
+      }
+      if(reason.length<10){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาระบุเหตุผลมาสาย/ติดภารกิจอย่างน้อย 10 ตัวอักษร</div>';
+        return;
+      }
+      assistCheckinBtn.disabled=true;
+      try{
+        const res=await api("/api/attendance/checkin-assist",{
+          method:"POST",
+          body:JSON.stringify({activityId,userId,reason})
+        });
+        if(msg){
+          msg.innerHTML='<div class="alert warn"><b>บันทึก Check-in มาสาย (กรณีพิเศษ) แล้ว</b><br>เวลาเข้า '+esc(fmt(res.attendance?.checkinAt))+
+            ' (ช้ากว่ากำหนดปิด Check-in '+esc(String(res.lateMinutes ?? 0))+' นาที) • รายการนี้จะถูกส่งเข้าคิว Human Review เสมอ</div>';
+        }
+        setTimeout(()=>renderAttendance(v),650);
+      }catch(e){
+        if(!msg) return;
+        if(e?.message==="QR_CHECKIN_STILL_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังอยู่ในช่วงเวลา Check-in ปกติ</b><br>เปิดถึง '+esc(fmt(e.data?.checkinCloseAt))+' ให้ผู้เข้าร่วมสแกน Dynamic Check-in QR ด้วยตนเอง</div>';
+        }else if(e?.message==="QR_CHECKIN_NOT_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังไม่ถึงเวลาเปิด Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
+        }else if(e?.message==="ACTIVITY_ALREADY_ENDED"){
+          msg.innerHTML='<div class="alert bad"><b>กิจกรรมสิ้นสุดเวลาไปแล้ว</b><br>สิ้นสุดเมื่อ '+esc(fmt(e.data?.endAt))+' ไม่สามารถบันทึก Check-in มาสายย้อนหลังได้</div>';
+        }else if(e?.message==="CHECKIN_EXCEPTION_REASON_REQUIRED"){
+          msg.innerHTML='<div class="alert warn">กรุณาระบุเหตุผลมาสาย/ติดภารกิจอย่างน้อย 10 ตัวอักษร</div>';
+        }else if(e?.message==="ACTIVITY_PARTICIPATION_NOT_ALLOWED"){
+          msg.innerHTML='<div class="alert bad"><b>ไม่อยู่ในสิทธิ์เข้าร่วมกิจกรรมนี้</b><br>ตรวจสอบรายชื่อหรือหน่วยงานที่อนุญาตของกิจกรรม</div>';
+        }else if(e?.message==="ALREADY_CHECKED_IN"||e?.message==="ACTIVITY_ALREADY_COMPLETED"){
+          msg.innerHTML='<div class="alert ok">บุคลากรนี้มีรายการเข้าร่วมกิจกรรมนี้อยู่แล้ว ไม่สามารถบันทึกซ้ำได้</div>';
+        }else if(e?.message==="OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED"){
+          msg.innerHTML='<div class="alert bad">เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้เท่านั้นที่บันทึก Check-in กรณีพิเศษได้</div>';
+        }else{
+          msg.innerHTML=errorBox(e);
+        }
+      }finally{
+        if(document.body.contains(assistCheckinBtn)) syncCheckinActions();
+      }
+    };
 
     const sameDeviceTestBtn=document.getElementById("sameDeviceTestBtn");
     if(sameDeviceTestBtn) sameDeviceTestBtn.onclick=async()=>{
@@ -3720,7 +3804,11 @@
       '<div class="panel"><h2>'+(readOnlyHistory?'ประวัติการตัดสิน':'ตรวจสอบรายการ')+'</h2><p><b>'+esc((r.user?.name||(r.guestParticipantId?"Accountless participant":"")))+'</b> • '+esc(r.activity?.title||"")+'</p>'+
       '<div class="review-status-grid"><div><small>ผลตรวจหลักฐานของระบบ</small>'+statusBadge(evidenceStatusOf(r))+'</div><div><small>ผลตัดสินสุดท้าย</small>'+statusBadge(finalStatusOf(r))+'</div></div>'+
       (prediction?'<div class="hint"><b>AI Decision Support • Priority #'+esc(prediction.priorityRank||"—")+'</b><br>Risk probability <b>'+Math.round(reviewAiRisk(prediction)*100)+'%</b> • '+statusBadge(prediction.predictedLabel)+' • Model '+esc(prediction.modelVersion||deployedModel?.version||"—")+'<div style="margin-top:8px">'+formatExplanation(prediction.explanation)+'</div><small>ใช้เพื่อจัดลำดับและช่วยอธิบายการตรวจเท่านั้น ไม่ใช่ข้อสรุปเชิงสาเหตุ และไม่เปลี่ยนผลรับรองอัตโนมัติ</small></div>':'<div class="hint"><b>AI Decision Support:</b> ยังไม่มี prediction สำหรับ case นี้ การตัดสินยังอิงหลักฐานและ Human Review ตามปกติ</div>')+
-      '<div class="timeline"><div><b>เวลาเข้า</b> — '+fmt(r.checkinAt)+'</div><div><b>เวลาออก</b> — '+fmt(r.checkoutAt)+'</div><div><b>วิธี Check-out</b> — '+esc(r.checkoutMethod||"—")+' / QR '+(r.checkoutQrValid?"✓":"✕")+'</div><div><b>Reviewer ยืนยัน</b> — '+(r.staffVerification?fmt(r.staffVerification.verifiedAt):"ไม่มี")+'</div>'+
+      '<div class="timeline"><div><b>เวลาเข้า</b> — '+fmt(r.checkinAt)+'</div><div><b>วิธี Check-in</b> — '+esc(r.checkinMethod||(r.qrValid?"DYNAMIC_QR":"—"))+' / QR '+(r.qrValid?"✓":"✕")+'</div>'+
+      (r.checkinExceptionReason?'<div><b>เหตุผล Check-in มาสาย (กรณีพิเศษ)</b> — '+esc(r.checkinExceptionReason)+'</div>':'')+
+      '<div><b>เวลาออก</b> — '+fmt(r.checkoutAt)+'</div><div><b>วิธี Check-out</b> — '+esc(r.checkoutMethod||"—")+' / QR '+(r.checkoutQrValid?"✓":"✕")+'</div>'+
+      (r.checkoutExceptionReason?'<div><b>เหตุผล Check-out กรณีพิเศษ</b> — '+esc(r.checkoutExceptionReason)+'</div>':'')+
+      '<div><b>Reviewer ยืนยัน</b> — '+(r.staffVerification?fmt(r.staffVerification.verifiedAt):"ไม่มี")+'</div>'+
       '<div><b>ข้อที่ต้องตรวจ</b> — '+esc(evidenceReasonText(blockers)||"ไม่มี")+'</div></div>'+
       (requestState.active&&requestState.source==="EVIDENCE_UPDATE"
         ? '<div class="alert ok"><b>คำขอข้อมูลเดิมสิ้นสุดแล้ว</b><br>หลักฐานถูกปรับปรุงและประเมินใหม่จนหลักฐานครบหลังคำขอ จึงพร้อมตัดสินโดยไม่ต้องรอผู้เข้าร่วม</div>'

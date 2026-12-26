@@ -554,6 +554,7 @@ function inferenceFeatureRow(r) {
     qr_valid: Number(r.qrValid),
     identity_verified: Number(r.identityVerified),
     checkin_present: Number(Boolean(r.checkinAt)),
+    checkin_method: r.checkinMethod || null,
     checkout_present: Number(Boolean(r.checkoutAt)),
     checkout_qr_valid: Number(Boolean(r.checkoutQrValid)),
     checkout_method: r.checkoutMethod || null,
@@ -2201,6 +2202,8 @@ app.post("/api/attendance/checkin", async (req, res) => {
       activityId,
       userId: user.id,
       checkinAt: new Date(),
+      checkinMethod: "DYNAMIC_QR",
+      checkinExceptionReason: null,
       attendanceStatus: "CHECKED_IN",
       qrValid: true,
       identityVerified: true,
@@ -2210,6 +2213,133 @@ app.post("/api/attendance/checkin", async (req, res) => {
 
   await audit(req, "CHECKIN", "AttendanceRecord", row.id, { activityId, userId: user.id });
   res.status(201).json({ ok: true, attendance: row });
+});
+
+app.post("/api/attendance/checkin-assist", async (req, res) => {
+  const b = req.body || {};
+  const activityId = String(b.activityId || "").trim();
+  if (!activityId) return res.status(400).json({ ok: false, error: "ACTIVITY_ID_REQUIRED" });
+
+  const activity = await prisma.activity.findUnique({
+    where: { id: activityId },
+    include: { policy: true },
+  });
+  if (!activity) return res.status(404).json({ ok: false, error: "ACTIVITY_NOT_FOUND" });
+
+  if (!(req.activaUser?.role === "ADMIN" || await canManageActivity(req, activity))) {
+    return res.status(403).json({
+      ok: false,
+      error: "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",
+      note: "Staff-assisted late check-in is an operational Owner/Co-organizer/Admin action; Reviewer assignment alone is not sufficient.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, activity.id))) return;
+
+  const now = new Date();
+  const windowState = checkinWindowState(activity, now);
+  if (windowState.code === "QR_CHECKIN_NOT_OPEN") {
+    return res.status(409).json({
+      ok: false,
+      error: "QR_CHECKIN_NOT_OPEN",
+      checkinOpenAt: new Date(windowState.checkinOpenAt).toISOString(),
+      checkinCloseAt: new Date(windowState.checkinCloseAt).toISOString(),
+    });
+  }
+  if (windowState.code === "QR_CHECKIN_OPEN") {
+    return res.status(409).json({
+      ok: false,
+      error: "QR_CHECKIN_STILL_OPEN",
+      checkinOpenAt: new Date(windowState.checkinOpenAt).toISOString(),
+      checkinCloseAt: new Date(windowState.checkinCloseAt).toISOString(),
+      note: "Check-in window is still open. Participant must scan Dynamic Check-in QR directly.",
+    });
+  }
+  if (now.getTime() > new Date(activity.endAt).getTime()) {
+    return res.status(409).json({
+      ok: false,
+      error: "ACTIVITY_ALREADY_ENDED",
+      endAt: new Date(activity.endAt).toISOString(),
+    });
+  }
+
+  const reason = String(b.reason || "").trim();
+  if (reason.length < 10) {
+    return res.status(400).json({ ok: false, error: "CHECKIN_EXCEPTION_REASON_REQUIRED" });
+  }
+
+  const user = await resolveUserRef(b.userId);
+  if (!user) return res.status(404).json({ ok: false, error: "USER_NOT_FOUND" });
+  if (user.status !== "ACTIVE") {
+    return res.status(409).json({ ok: false, error: "USER_INACTIVE" });
+  }
+
+  let participationAllowed = activity.participationMode === "OPEN";
+  if (activity.participationMode === "ROSTER") {
+    participationAllowed = Boolean(await prisma.activityParticipant.findUnique({
+      where: { activityId_userId: { activityId: activity.id, userId: user.id } },
+      select: { id: true, status: true },
+    }).then((x) => x && x.status !== "CANCELLED"));
+  } else if (activity.participationMode === "GROUP") {
+    const department = user.departmentId
+      ? await prisma.department.findUnique({ where: { id: user.departmentId }, select: { code: true } })
+      : null;
+    const allowed = Array.isArray(activity.allowedDepartmentCodes) ? activity.allowedDepartmentCodes : [];
+    participationAllowed = Boolean(department?.code && allowed.includes(department.code));
+  }
+  if (!participationAllowed) {
+    return res.status(403).json({
+      ok: false,
+      error: "ACTIVITY_PARTICIPATION_NOT_ALLOWED",
+      participationMode: activity.participationMode,
+    });
+  }
+
+  const existing = await prisma.attendanceRecord.findFirst({
+    where: { activityId: activity.id, userId: user.id, isVoided: false },
+  });
+  if (existing) {
+    return res.status(409).json({
+      ok: false,
+      error: existing.checkoutAt ? "ACTIVITY_ALREADY_COMPLETED" : "ALREADY_CHECKED_IN",
+      attendanceId: existing.id,
+      checkinAt: existing.checkinAt,
+      checkoutAt: existing.checkoutAt,
+      attendanceStatus: existing.attendanceStatus,
+    });
+  }
+
+  const lateMinutes = Math.max(
+    0,
+    Math.round((now.getTime() - new Date(windowState.checkinCloseAt).getTime()) / 60000)
+  );
+  const row = await prisma.attendanceRecord.create({
+    data: {
+      activityId: activity.id,
+      userId: user.id,
+      checkinAt: now,
+      checkinMethod: "STAFF_ASSISTED_LATE",
+      checkinExceptionReason: reason,
+      attendanceStatus: "LATE",
+      qrValid: false,
+      identityVerified: true,
+      scanAttempts: 0,
+    },
+  });
+
+  await audit(req, "STAFF_ASSISTED_LATE_CHECKIN", "AttendanceRecord", row.id, {
+    activityId: activity.id,
+    userId: user.id,
+    reason,
+    checkinWindowState: windowState.code,
+    lateMinutes,
+  });
+  res.status(201).json({
+    ok: true,
+    attendance: row,
+    exception: true,
+    windowState: windowState.code,
+    lateMinutes,
+  });
 });
 
 app.post("/api/attendance/:attendanceId/checkout", async (req, res) => {

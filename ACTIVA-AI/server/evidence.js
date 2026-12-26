@@ -43,6 +43,9 @@ export function evaluateEvidence(record, policy, staffVerification, ruleVersion)
   if (record.checkoutAt && !record.checkinAt) {
     reasonCodes.push("CHECKOUT_WITHOUT_CHECKIN");
   }
+  if (record.checkinAt && record.checkinMethod === "STAFF_ASSISTED_LATE") {
+    reasonCodes.push("STAFF_ASSISTED_LATE_CHECKIN");
+  }
   if (record.checkoutAt && !record.checkoutQrValid) {
     reasonCodes.push(record.checkoutMethod === "STAFF_ASSISTED"
       ? "STAFF_ASSISTED_CHECKOUT"
