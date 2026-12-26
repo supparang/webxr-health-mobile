@@ -2472,6 +2472,400 @@ app.get("/api/attendance/:attendanceId/evidence-image", async (req, res) => {
   });
 });
 
+function sanitizeLateCheckinRequestPublic(item) {
+  if (!item) return null;
+  const { evidenceImageData, ...rest } = item;
+  return {
+    ...rest,
+    hasEvidenceImage: Boolean(evidenceImageData),
+  };
+}
+
+app.get("/api/late-checkin-requests", async (req, res) => {
+  const filters = [];
+  const activityId = String(req.query.activityId || "").trim();
+  const status = String(req.query.status || "").trim().toUpperCase();
+  if (activityId) filters.push({ activityId });
+  if (["PENDING", "APPROVED", "REJECTED"].includes(status)) filters.push({ status });
+
+  const where = filters.length ? { AND: filters } : {};
+  const rows = await prisma.lateCheckinRequest.findMany({
+    where,
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      reviewedBy: { select: { id: true, employeeId: true, name: true } },
+      activity: {
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          startAt: true,
+          endAt: true,
+          checkinOpenAt: true,
+          checkinCloseAt: true,
+          organizerId: true,
+          pilotClosedAt: true,
+        },
+      },
+    },
+    orderBy: [{ status: "asc" }, { requestedAt: "desc" }],
+    take: 200,
+  });
+
+  const visible = [];
+  for (const row of rows) {
+    const isSelf = row.userId === req.activaUser?.id;
+    const isAdmin = req.activaUser?.role === "ADMIN";
+    if (isSelf || isAdmin) {
+      visible.push({
+        ...sanitizeLateCheckinRequestPublic(row),
+        canDecide: Boolean(isAdmin && row.status === "PENDING" && !row.activity?.pilotClosedAt),
+      });
+      continue;
+    }
+    const isOperator = await canManageActivity(req, row.activity);
+    const isReviewer = await canReviewActivity(req, row.activityId);
+    if (isOperator || isReviewer) {
+      visible.push({
+        ...sanitizeLateCheckinRequestPublic(row),
+        canDecide: Boolean(isOperator && !isSelf && row.status === "PENDING" && !row.activity?.pilotClosedAt),
+      });
+    }
+  }
+
+  res.json({ ok: true, requests: visible });
+});
+
+app.post("/api/late-checkin-requests", async (req, res) => {
+  const b = req.body || {};
+  const activityId = String(b.activityId || "").trim();
+  if (!activityId) return res.status(400).json({ ok: false, error: "ACTIVITY_ID_REQUIRED" });
+
+  const activity = await prisma.activity.findUnique({
+    where: { id: activityId },
+    include: { policy: true },
+  });
+  if (!activity) return res.status(404).json({ ok: false, error: "ACTIVITY_NOT_FOUND" });
+  if (!(await ensureActivityOperationallyMutable(res, activity.id))) return;
+
+  const user = req.activaUser;
+  if (!user || user.status !== "ACTIVE") {
+    return res.status(409).json({ ok: false, error: "USER_INACTIVE" });
+  }
+
+  const now = new Date();
+  const windowState = checkinWindowState(activity, now);
+  if (windowState.code === "QR_CHECKIN_NOT_OPEN") {
+    return res.status(409).json({
+      ok: false,
+      error: "QR_CHECKIN_NOT_OPEN",
+      checkinOpenAt: new Date(windowState.checkinOpenAt).toISOString(),
+      checkinCloseAt: new Date(windowState.checkinCloseAt).toISOString(),
+    });
+  }
+  if (windowState.code === "QR_CHECKIN_OPEN") {
+    return res.status(409).json({
+      ok: false,
+      error: "QR_CHECKIN_STILL_OPEN",
+      checkinOpenAt: new Date(windowState.checkinOpenAt).toISOString(),
+      checkinCloseAt: new Date(windowState.checkinCloseAt).toISOString(),
+      note: "Check-in window is still open. Please scan Dynamic Check-in QR directly.",
+    });
+  }
+  if (now.getTime() > new Date(activity.endAt).getTime()) {
+    return res.status(409).json({
+      ok: false,
+      error: "ACTIVITY_ALREADY_ENDED",
+      endAt: new Date(activity.endAt).toISOString(),
+    });
+  }
+
+  const category = normalizeCheckinExceptionCategory(b.category);
+  if (!category) {
+    return res.status(400).json({ ok: false, error: "INVALID_CHECKIN_EXCEPTION_CATEGORY" });
+  }
+  const reason = String(b.reason || "").trim();
+  if (reason.length < 10) {
+    return res.status(400).json({ ok: false, error: "CHECKIN_EXCEPTION_REASON_REQUIRED" });
+  }
+  const parsedImage = parseEvidenceImage(b.evidenceImage);
+  if (!parsedImage.ok) {
+    return res.status(400).json({ ok: false, error: parsedImage.error });
+  }
+  const image = parsedImage.value;
+
+  let participationAllowed = activity.participationMode === "OPEN";
+  if (activity.participationMode === "ROSTER") {
+    participationAllowed = Boolean(await prisma.activityParticipant.findUnique({
+      where: { activityId_userId: { activityId: activity.id, userId: user.id } },
+      select: { id: true, status: true },
+    }).then((x) => x && x.status !== "CANCELLED"));
+  } else if (activity.participationMode === "GROUP") {
+    const department = user.departmentId
+      ? await prisma.department.findUnique({ where: { id: user.departmentId }, select: { code: true } })
+      : null;
+    const allowed = Array.isArray(activity.allowedDepartmentCodes) ? activity.allowedDepartmentCodes : [];
+    participationAllowed = Boolean(department?.code && allowed.includes(department.code));
+  }
+  if (!participationAllowed) {
+    return res.status(403).json({
+      ok: false,
+      error: "ACTIVITY_PARTICIPATION_NOT_ALLOWED",
+      participationMode: activity.participationMode,
+    });
+  }
+
+  const existingAttendance = await prisma.attendanceRecord.findFirst({
+    where: { activityId: activity.id, userId: user.id, isVoided: false },
+  });
+  if (existingAttendance) {
+    return res.status(409).json({
+      ok: false,
+      error: existingAttendance.checkoutAt ? "ACTIVITY_ALREADY_COMPLETED" : "ALREADY_CHECKED_IN",
+      attendanceId: existingAttendance.id,
+    });
+  }
+
+  const pendingRequest = await prisma.lateCheckinRequest.findFirst({
+    where: { activityId: activity.id, userId: user.id, status: "PENDING" },
+  });
+  if (pendingRequest) {
+    return res.status(409).json({
+      ok: false,
+      error: "LATE_CHECKIN_REQUEST_ALREADY_PENDING",
+      requestId: pendingRequest.id,
+    });
+  }
+
+  const created = await prisma.lateCheckinRequest.create({
+    data: {
+      activityId: activity.id,
+      userId: user.id,
+      category,
+      reason,
+      evidenceImageData: image?.dataUrl || null,
+      evidenceImageMime: image?.mime || null,
+      evidenceImageName: image?.name || null,
+      evidenceImageSha256: image?.sha256 || null,
+      status: "PENDING",
+      requestedAt: now,
+    },
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      activity: { select: { id: true, title: true } },
+    },
+  });
+
+  await audit(req, "LATE_CHECKIN_REQUESTED", "LateCheckinRequest", created.id, {
+    activityId: activity.id,
+    userId: user.id,
+    category,
+    reason,
+    hasEvidenceImage: Boolean(image),
+    evidenceImageSha256: image?.sha256 || null,
+  });
+
+  res.status(201).json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(created),
+  });
+});
+
+app.get("/api/late-checkin-requests/:requestId/evidence-image", async (req, res) => {
+  const item = await prisma.lateCheckinRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "LATE_CHECKIN_REQUEST_NOT_FOUND" });
+
+  const isOwner = item.userId === req.activaUser?.id;
+  const isAdmin = req.activaUser?.role === "ADMIN";
+  const isOperator = await canManageActivity(req, item.activity);
+  const isReviewer = await canReviewActivity(req, item.activityId);
+  if (!isOwner && !isAdmin && !isOperator && !isReviewer) {
+    return res.status(403).json({ ok: false, error: "EVIDENCE_IMAGE_FORBIDDEN" });
+  }
+  if (!item.evidenceImageData) {
+    return res.status(404).json({ ok: false, error: "EVIDENCE_IMAGE_NOT_FOUND" });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ok: true,
+    dataUrl: item.evidenceImageData,
+    mime: item.evidenceImageMime,
+    name: item.evidenceImageName,
+    sha256: item.evidenceImageSha256,
+  });
+});
+
+app.post("/api/late-checkin-requests/:requestId/approve", async (req, res) => {
+  const item = await prisma.lateCheckinRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: { include: { policy: true } }, user: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "LATE_CHECKIN_REQUEST_NOT_FOUND" });
+  if (!(req.activaUser?.role === "ADMIN" || await canManageActivity(req, item.activity))) {
+    return res.status(403).json({
+      ok: false,
+      error: "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",
+      note: "Approving a late check-in request requires Owner, Co-organizer, or Admin operational authority.",
+    });
+  }
+  if (item.userId === req.activaUser?.id && req.activaUser?.role !== "ADMIN") {
+    return res.status(409).json({
+      ok: false,
+      error: "SELF_APPROVAL_FORBIDDEN",
+      note: "You cannot approve your own late check-in request. Ask another Co-organizer or Admin to confirm your arrival.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, item.activityId))) return;
+  if (item.status !== "PENDING") {
+    return res.status(409).json({
+      ok: false,
+      error: "LATE_CHECKIN_REQUEST_ALREADY_DECIDED",
+      status: item.status,
+    });
+  }
+
+  const now = new Date();
+  if (now.getTime() > new Date(item.activity.endAt).getTime()) {
+    return res.status(409).json({
+      ok: false,
+      error: "ACTIVITY_ALREADY_ENDED",
+      endAt: new Date(item.activity.endAt).toISOString(),
+    });
+  }
+
+  const existingAttendance = await prisma.attendanceRecord.findFirst({
+    where: { activityId: item.activityId, userId: item.userId, isVoided: false },
+  });
+  if (existingAttendance) {
+    return res.status(409).json({
+      ok: false,
+      error: existingAttendance.checkoutAt ? "ACTIVITY_ALREADY_COMPLETED" : "ALREADY_CHECKED_IN",
+      attendanceId: existingAttendance.id,
+    });
+  }
+
+  const windowState = checkinWindowState(item.activity, now);
+  const lateMinutes = Math.max(
+    0,
+    Math.round((now.getTime() - new Date(windowState.checkinCloseAt).getTime()) / 60000)
+  );
+  const note = String(req.body?.note || "").trim() || null;
+
+  const { updatedRequest, attendanceRow } = await prisma.$transaction(async (tx) => {
+    const attendanceRow = await tx.attendanceRecord.create({
+      data: {
+        activityId: item.activityId,
+        userId: item.userId,
+        checkinAt: now,
+        checkinMethod: "STAFF_ASSISTED_LATE",
+        checkinExceptionCategory: item.category,
+        checkinExceptionReason: item.reason,
+        checkinEvidenceImageData: item.evidenceImageData || null,
+        checkinEvidenceImageMime: item.evidenceImageMime || null,
+        checkinEvidenceImageName: item.evidenceImageName || null,
+        checkinEvidenceImageSha256: item.evidenceImageSha256 || null,
+        attendanceStatus: "LATE",
+        qrValid: false,
+        identityVerified: true,
+        scanAttempts: 0,
+      },
+    });
+    const updatedRequest = await tx.lateCheckinRequest.update({
+      where: { id: item.id },
+      data: {
+        status: "APPROVED",
+        reviewedById: req.activaUser.id,
+        reviewedAt: now,
+        decisionNote: note,
+        approvedAttendanceId: attendanceRow.id,
+      },
+      include: {
+        user: { select: { id: true, employeeId: true, name: true } },
+        reviewedBy: { select: { id: true, employeeId: true, name: true } },
+        activity: { select: { id: true, title: true } },
+      },
+    });
+    return { updatedRequest, attendanceRow };
+  });
+
+  await audit(req, "LATE_CHECKIN_REQUEST_APPROVED", "LateCheckinRequest", item.id, {
+    activityId: item.activityId,
+    userId: item.userId,
+    attendanceId: attendanceRow.id,
+    category: item.category,
+    requestedAt: item.requestedAt,
+    lateMinutes,
+    note,
+    hasEvidenceImage: Boolean(item.evidenceImageData),
+    evidenceImageSha256: item.evidenceImageSha256 || null,
+  });
+
+  res.json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(updatedRequest),
+    attendance: sanitizeAttendancePublic(attendanceRow),
+    lateMinutes,
+  });
+});
+
+app.post("/api/late-checkin-requests/:requestId/reject", async (req, res) => {
+  const item = await prisma.lateCheckinRequest.findUnique({
+    where: { id: req.params.requestId },
+    include: { activity: true },
+  });
+  if (!item) return res.status(404).json({ ok: false, error: "LATE_CHECKIN_REQUEST_NOT_FOUND" });
+  if (!(req.activaUser?.role === "ADMIN" || await canManageActivity(req, item.activity))) {
+    return res.status(403).json({
+      ok: false,
+      error: "OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",
+      note: "Rejecting a late check-in request requires Owner, Co-organizer, or Admin operational authority.",
+    });
+  }
+  if (!(await ensureActivityOperationallyMutable(res, item.activityId))) return;
+  if (item.status !== "PENDING") {
+    return res.status(409).json({
+      ok: false,
+      error: "LATE_CHECKIN_REQUEST_ALREADY_DECIDED",
+      status: item.status,
+    });
+  }
+
+  const reason = String(req.body?.reason || "").trim();
+  if (reason.length < 5) {
+    return res.status(400).json({ ok: false, error: "REJECT_REASON_REQUIRED" });
+  }
+
+  const updated = await prisma.lateCheckinRequest.update({
+    where: { id: item.id },
+    data: {
+      status: "REJECTED",
+      reviewedById: req.activaUser.id,
+      reviewedAt: new Date(),
+      decisionNote: reason,
+    },
+    include: {
+      user: { select: { id: true, employeeId: true, name: true } },
+      reviewedBy: { select: { id: true, employeeId: true, name: true } },
+      activity: { select: { id: true, title: true } },
+    },
+  });
+
+  await audit(req, "LATE_CHECKIN_REQUEST_REJECTED", "LateCheckinRequest", item.id, {
+    activityId: item.activityId,
+    userId: item.userId,
+    reason,
+  });
+
+  res.json({
+    ok: true,
+    request: sanitizeLateCheckinRequestPublic(updated),
+  });
+});
+
 app.post("/api/attendance/:attendanceId/checkout", async (req, res) => {
   const current = await prisma.attendanceRecord.findUnique({
     where: { id: req.params.attendanceId },

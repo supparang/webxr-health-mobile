@@ -631,6 +631,27 @@ const lateEvidence=await req("/api/evidence/"+encodeURIComponent(lateAssisted.at
 });
 assert((lateEvidence.result?.reasonCodes||[]).includes("STAFF_ASSISTED_LATE_CHECKIN"),"assisted late check-in must be review-required");
 
+const selfLateReq=await req("/api/late-checkin-requests",{
+  actor:"P002",method:"POST",body:{
+    activityId:lateAssistActivity.activity.id,
+    category:"TEACHING",
+    reason:"CI self-submitted teaching late request CSAI2401 sec 201",
+    evidenceImage:{dataUrl:ciTinyPng,name:"self-schedule.png"}
+  }
+});
+assert(selfLateReq.request?.status==="PENDING" && selfLateReq.request?.hasEvidenceImage===true && selfLateReq.request?.evidenceImageData===undefined,"self late request creation failed");
+await reqError("/api/late-checkin-requests/"+encodeURIComponent(selfLateReq.request.id)+"/approve",{
+  actor:"P002",method:"POST",body:{}
+},403);
+const approvedLateReq=await req("/api/late-checkin-requests/"+encodeURIComponent(selfLateReq.request.id)+"/approve",{
+  actor:"ORG001",method:"POST",body:{note:"CI organizer confirmed arrival"}
+});
+assert(approvedLateReq.request?.status==="APPROVED" && approvedLateReq.attendance?.attendanceStatus==="LATE" && approvedLateReq.attendance?.hasCheckinEvidenceImage===true,"late request approval failed");
+const approvedReqImg=await req("/api/attendance/"+encodeURIComponent(approvedLateReq.attendance.id)+"/evidence-image?source=checkin",{
+  actor:"ADM001",method:"GET"
+});
+assert(approvedReqImg.ok===true && approvedReqImg.name==="self-schedule.png","approved late request image copy failed");
+
 const queue = await req("/api/ground-truth/queue", { actor: "STF001" });
 const gtRecord = queue.records.find((r) => r.id === attendanceId);
 assert(gtRecord, "ground-truth queue missing record");

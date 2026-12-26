@@ -2655,10 +2655,11 @@
     container.querySelectorAll(".viewEvidenceImageBtn").forEach(btn=>{
       btn.onclick=async()=>{
         const attId=btn.dataset.attendanceId;
+        const reqId=btn.dataset.requestId;
         const source=btn.dataset.source||"checkin";
         const hostId=btn.dataset.host;
         const host=hostId?document.getElementById(hostId):null;
-        if(!attId||!host) return;
+        if((!attId&&!reqId)||!host) return;
         if(host.dataset.loaded==="1"){
           host.hidden=!host.hidden;
           return;
@@ -2667,7 +2668,10 @@
         const orig=btn.textContent;
         btn.textContent="กำลังโหลดรูปหลักฐาน…";
         try{
-          const img=await api("/api/attendance/"+encodeURIComponent(attId)+"/evidence-image?source="+encodeURIComponent(source));
+          const endpoint=reqId
+            ? "/api/late-checkin-requests/"+encodeURIComponent(reqId)+"/evidence-image"
+            : "/api/attendance/"+encodeURIComponent(attId)+"/evidence-image?source="+encodeURIComponent(source);
+          const img=await api(endpoint);
           host.innerHTML=
             '<div style="margin-top:8px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc">'+
               '<div style="font-size:12px;color:#475569;margin-bottom:6px"><b>'+esc(img.name||"หลักฐานแนบ")+'</b> • SHA-256: <code>'+esc(String(img.sha256||"").slice(0,16))+'…</code></div>'+
@@ -2685,6 +2689,58 @@
         }
       };
     });
+  }
+
+  function lateRequestStatusBadge(status) {
+    if(status==="APPROVED") return '<span class="status s-ok">อนุมัติรับเข้างานแล้ว</span>';
+    if(status==="REJECTED") return '<span class="status s-bad">ไม่อนุมัติ</span>';
+    return '<span class="status s-warn">รอผู้จัดอนุมัติ</span>';
+  }
+
+  function lateCheckinApprovalPanel(requests) {
+    const actionable=(requests||[]).filter(r=>r.canDecide);
+    const pending=(requests||[]).filter(r=>r.status==="PENDING"&&(can("ADMIN")||r.canDecide));
+    if(!actionable.length && !pending.length) return "";
+    const list=actionable.length?actionable:pending;
+    return '<div class="panel" id="lateRequestApprovalPanel"><div class="section-head"><div><h2>📋 คำขอ Check-in มาสายรออนุมัติ ('+list.length+' รายการ)</h2>'+
+      '<p class="muted">อาจารย์/ผู้เข้าร่วมส่งคำขอและแนบหลักฐานด้วยตนเอง — เมื่อเห็นตัวจริงมาถึงห้องกิจกรรมแล้ว กด “อนุมัติ (รับเข้างาน)” ได้ใน 1 คลิก</p></div></div>'+
+      list.map(req=>{
+        const hostId="lateReqImgHost-"+esc(req.id);
+        return '<div class="alert warn" style="margin-bottom:10px">'+
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
+            '<div><b>'+esc((req.user?.employeeId||"")+" • "+(req.user?.name||""))+'</b> — '+esc(req.activity?.title||"กิจกรรม")+'</div>'+
+            lateRequestStatusBadge(req.status)+
+          '</div>'+
+          '<div style="margin-top:6px"><b>ประเภท:</b> '+esc(checkinCategoryLabel(req.category))+' • <small>ส่งคำขอเมื่อ '+esc(fmt(req.requestedAt))+'</small></div>'+
+          '<div style="margin-top:4px"><b>เหตุผล/อ้างอิง:</b> '+esc(req.reason||"")+'</div>'+
+          (req.hasEvidenceImage
+            ? '<div style="margin-top:6px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-request-id="'+esc(req.id)+'" data-host="'+hostId+'">📎 ดูรูปหลักฐานแนบ</button><div id="'+hostId+'" hidden></div></div>'
+            : '')+
+          (req.canDecide
+            ? '<div class="actions" style="margin-top:10px">'+
+                '<button type="button" class="btn ok approveLateReqBtn" data-id="'+esc(req.id)+'">✓ อนุมัติ (รับเข้างาน)</button>'+
+                '<button type="button" class="btn bad rejectLateReqBtn" data-id="'+esc(req.id)+'">✕ ปฏิเสธ</button>'+
+              '</div><div id="lateReqActionMsg-'+esc(req.id)+'"></div>'
+            : '')+
+        '</div>';
+      }).join("")+
+      '</div>';
+  }
+
+  function myLateRequestsHtml(requests) {
+    const mine=(requests||[]).filter(r=>r.userId===session?.id || r.user?.employeeId===session?.employeeId);
+    if(!mine.length) return "";
+    return '<div style="margin-top:12px"><b>คำขอ Check-in มาสายของฉัน</b>'+
+      mine.slice(0,5).map(req=>{
+        const hostId="myLateReqImg-"+esc(req.id);
+        return '<div class="alert '+(req.status==="APPROVED"?"ok":(req.status==="REJECTED"?"bad":"warn"))+'" style="margin-top:6px">'+
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+esc(req.activity?.title||"กิจกรรม")+'</b>'+lateRequestStatusBadge(req.status)+'</div>'+
+          '<div style="margin-top:4px"><small>'+esc(checkinCategoryLabel(req.category))+' • '+esc(fmt(req.requestedAt))+'</small><br>'+esc(req.reason||"")+'</div>'+
+          (req.status==="APPROVED"?'<div style="margin-top:4px"><small><b>ขั้นตอนต่อไป:</b> เข้าร่วมกิจกรรมและสแกน <b>Check-out QR</b> ตอนเลิกงานตามปกติ</small></div>':'')+
+          (req.status==="REJECTED"&&req.decisionNote?'<div style="margin-top:4px"><small><b>เหตุผลที่ไม่อนุมัติ:</b> '+esc(req.decisionNote)+'</small></div>':'')+
+          (req.hasEvidenceImage?'<div style="margin-top:6px"><button type="button" class="btn secondary mini viewEvidenceImageBtn" data-request-id="'+esc(req.id)+'" data-host="'+hostId+'">📎 ดูรูปที่แนบไว้</button><div id="'+hostId+'" hidden></div></div>':'')+
+        '</div>';
+      }).join("")+'</div>';
   }
 
   function participantResponsePanel(rows) {
@@ -2716,7 +2772,12 @@
 
   async function renderAttendance(v) {
     showLoading(v);
-    const [activities, users, rows] = await Promise.all([loadActivities(), loadUsers(), loadAttendance()]);
+    const [activities, users, rows, lateRequests] = await Promise.all([
+      loadActivities(),
+      loadUsers(),
+      loadAttendance(),
+      api("/api/late-checkin-requests").then(x => x.requests || []).catch(() => [])
+    ]);
     const activeUsers = users.filter(u => u.status === "ACTIVE");
     const currentAttendanceUser = activeUsers.find(u =>
       u.id === session.id || u.employeeId === session.employeeId
@@ -2724,6 +2785,7 @@
     const participants = currentAttendanceUser ? [currentAttendanceUser] : [];
     const showLateAssist = can("ADMIN") || canManageActivities();
     const responsePhotos = new Map();
+    let selfLatePhotoPayload = null;
     let assistPhotoPayload = null;
     let qrScanner = null;
     let scannerBusy = false;
@@ -2731,6 +2793,7 @@
     let checkoutScannerBusy = false;
 
     v.innerHTML =
+      lateCheckinApprovalPanel(lateRequests)+
       participantResponsePanel(rows)+
       '<div class="split"><div class="panel"><h2>Check-in</h2>'+
       '<div class="field"><label>กิจกรรม</label><select id="ciAct">'+activities.map(a => '<option value="'+a.id+'">'+esc(activityChoiceLabel(a))+'</option>').join("")+'</select></div>'+
@@ -2750,9 +2813,36 @@
       '</div>'+
       '<div class="field token-fallback" id="tokenField" hidden style="margin-top:10px"><label>Dynamic QR Token</label><textarea id="ciToken" placeholder="วาง token จาก Dynamic QR"></textarea></div>'+
       '<div class="actions"><button class="btn secondary" id="ciBtn">ยืนยัน Check-in จาก Token</button></div><div id="ciMsg"></div>'+
+      '<details id="selfLateCheckinPanel" class="attendance-compact" style="margin-top:14px">'+
+        '<summary><b>🙋 ส่งคำขอ Check-in มาสายด้วยตนเอง (ติดงานสอน / ภารกิจ)</b></summary>'+
+        '<div class="compact-detail">'+
+          '<div class="field"><label>ประเภทเหตุผลมาสาย (1 คลิก)</label><select id="ciReqCategory">'+
+            '<option value="TEACHING">ติดงานสอน / คุมสอบ (ไม่ต้องใช้เลขที่หนังสือ)</option>'+
+            '<option value="OFFICIAL_DUTY">ติดภารกิจราชการ / ประชุมซ้อน</option>'+
+            '<option value="EXTERNAL_REPRESENTATION">ปฏิบัติงานนอกสถานที่ / นิเทศนักศึกษา</option>'+
+            '<option value="OTHER">เหตุจำเป็นอื่น</option>'+
+          '</select></div>'+
+          '<div id="ciReqTeachFields" class="form-grid" style="margin-top:10px">'+
+            '<div class="field"><label>รหัสวิชา / หมู่เรียน</label><input id="ciReqTeachCourse" placeholder="เช่น CSAI2401 หมู่ 101"></div>'+
+            '<div class="field"><label>ช่วงเวลาสอน / ห้องเรียน</label><input id="ciReqTeachTime" placeholder="เช่น 09.00–11.00 น. ห้อง 15302"></div>'+
+          '</div>'+
+          '<div class="field" style="margin-top:10px"><label id="ciReqReasonLabel">หมายเหตุเพิ่มเติม (ไม่บังคับ หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว)</label>'+
+            '<textarea id="ciReqReason" placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดส่งคำขอได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่"></textarea>'+
+          '</div>'+
+          '<div class="field" style="margin-top:10px"><label>📎 แนบรูปหลักฐานจากมือถือ (ไม่บังคับ — เช่น แคปตารางสอน)</label>'+
+            '<input id="ciReqPhoto" type="file" accept="image/jpeg,image/png,image/webp">'+
+            '<small class="muted">ระบบย่อขนาดรูปอัตโนมัติในเบราว์เซอร์ เปิดดูได้เฉพาะผู้จัด/ผู้ตรวจสอบ/แอดมิน และไม่ส่งออกในข้อมูลวิจัย (PDPA)</small>'+
+            '<div id="ciReqPhotoPreview" style="margin-top:6px"></div>'+
+          '</div>'+
+          '<div class="actions"><button class="btn primary" id="submitLateReqBtn">ส่งคำขอ Check-in มาสาย (รอผู้จัดยืนยัน)</button></div>'+
+          '<div class="hint">ส่งคำขอได้หลังเลยเวลาปิด Check-in และก่อนกิจกรรมสิ้นสุด • ผู้จัด/ผู้จัดร่วมจะกดอนุมัติรับเข้างานเมื่อท่านมาถึงห้องกิจกรรม จากนั้นตอนเลิกงานให้สแกน <b>Check-out QR</b> ตามปกติ</div>'+
+          '<div id="ciReqMsg"></div>'+
+          myLateRequestsHtml(lateRequests)+
+        '</div>'+
+      '</details>'+
       (showLateAssist
-        ? '<details id="lateCheckinPanel" class="attendance-compact" style="margin-top:14px">'+
-            '<summary><b>Check-in มาสายกรณีพิเศษ (ติดงานสอน / ภารกิจ / เลยเวลา Check-in)</b></summary>'+
+        ? '<details id="lateCheckinPanel" class="attendance-compact" style="margin-top:10px">'+
+            '<summary><b>Check-in มาสายกรณีพิเศษ — บันทึกแทนโดยเจ้าหน้าที่</b></summary>'+
             '<div class="compact-detail">'+
               '<div class="field"><label>บุคลากรที่มาสาย</label><select id="ciAssistUser">'+
                 activeUsers.map(u => '<option value="'+esc(u.employeeId)+'">'+esc(u.employeeId+" • "+u.name)+'</option>').join("")+
@@ -2776,7 +2866,7 @@
                 '<div id="ciAssistPhotoPreview" style="margin-top:6px"></div>'+
               '</div>'+
               '<div class="actions"><button class="btn warn" id="assistCheckinBtn">บันทึก Check-in มาสาย (กรณีพิเศษ)</button></div>'+
-              '<div class="hint">ใช้ได้เฉพาะหลังเลยเวลาปิด Check-in และกิจกรรมยังไม่สิ้นสุด เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้ รายการจะถูกตั้งสถานะมาสายและบังคับเข้าคิว Human Review เสมอพร้อม Audit Trail</div>'+
+              '<div class="hint">ใช้กรณีที่บุคลากรไม่สะดวกส่งคำขอเองจากมือถือ เฉพาะผู้ดูแลระบบ ผู้จัดกิจกรรมหลัก หรือผู้จัดร่วมของกิจกรรมนี้ รายการจะถูกตั้งสถานะมาสายและบังคับเข้าคิว Human Review เสมอพร้อม Audit Trail</div>'+
               '<div id="ciAssistMsg"></div>'+
             '</div>'+
           '</details>'
@@ -2858,6 +2948,168 @@
       }catch(e){ if(msg)msg.innerHTML=errorBox(e); btn.disabled=false; btn.textContent="ส่งข้อมูลให้ผู้ตรวจสอบ"; }
     });
 
+    wireEvidenceImageViewer(v);
+
+    v.querySelectorAll(".approveLateReqBtn").forEach(btn=>btn.onclick=async()=>{
+      const id=btn.dataset.id;
+      const msg=document.getElementById("lateReqActionMsg-"+id);
+      btn.disabled=true;
+      const orig=btn.textContent;
+      btn.textContent="กำลังอนุมัติ…";
+      try{
+        const res=await api("/api/late-checkin-requests/"+encodeURIComponent(id)+"/approve",{
+          method:"POST",
+          body:JSON.stringify({note:"ผู้จัดกิจกรรมยืนยันการมาถึงหน้างาน"})
+        });
+        if(msg) msg.innerHTML='<div class="alert ok"><b>อนุมัติรับเข้างานแล้ว</b> • บันทึกเวลาเข้า '+esc(fmt(res.attendance?.checkinAt))+' (มาสาย '+esc(String(res.lateMinutes ?? 0))+' นาที)</div>';
+        setTimeout(()=>renderAttendance(v),550);
+      }catch(e){
+        if(msg){
+          if(e?.message==="SELF_APPROVAL_FORBIDDEN") msg.innerHTML='<div class="alert bad">ไม่สามารถอนุมัติคำขอของตนเองได้ กรุณาให้ผู้จัดร่วมหรือผู้ดูแลระบบเป็นผู้ยืนยัน</div>';
+          else if(e?.message==="ACTIVITY_ALREADY_ENDED") msg.innerHTML='<div class="alert bad">กิจกรรมสิ้นสุดเวลาไปแล้ว ไม่สามารถอนุมัติรับเข้างานย้อนหลังได้</div>';
+          else msg.innerHTML=errorBox(e);
+        }
+        btn.disabled=false; btn.textContent=orig;
+      }
+    });
+
+    v.querySelectorAll(".rejectLateReqBtn").forEach(btn=>btn.onclick=async()=>{
+      const id=btn.dataset.id;
+      const msg=document.getElementById("lateReqActionMsg-"+id);
+      const reason=prompt("ระบุเหตุผลที่ไม่อนุมัติคำขอ Check-in มาสาย (อย่างน้อย 5 ตัวอักษร) เช่น ไม่พบตัวจริงในห้องประชุม");
+      if(reason===null) return;
+      if(reason.trim().length<5){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาระบุเหตุผลอย่างน้อย 5 ตัวอักษร</div>';
+        return;
+      }
+      btn.disabled=true;
+      try{
+        await api("/api/late-checkin-requests/"+encodeURIComponent(id)+"/reject",{
+          method:"POST",
+          body:JSON.stringify({reason:reason.trim()})
+        });
+        if(msg) msg.innerHTML='<div class="alert ok">บันทึกไม่อนุมัติคำขอแล้ว</div>';
+        setTimeout(()=>renderAttendance(v),550);
+      }catch(e){
+        if(msg) msg.innerHTML=errorBox(e);
+        btn.disabled=false;
+      }
+    });
+
+    const ciReqCategory=document.getElementById("ciReqCategory");
+    const syncSelfLateCategoryFields=()=>{
+      const cat=ciReqCategory?.value||"TEACHING";
+      const teachFields=document.getElementById("ciReqTeachFields");
+      const label=document.getElementById("ciReqReasonLabel");
+      const reasonEl=document.getElementById("ciReqReason");
+      if(teachFields) teachFields.hidden=cat!=="TEACHING";
+      if(cat==="TEACHING"){
+        if(label) label.textContent="หมายเหตุเพิ่มเติม (ไม่บังคับ หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว)";
+        if(reasonEl) reasonEl.placeholder="หากกรอกรหัสวิชาและเวลาสอนด้านบนแล้ว กดส่งคำขอได้ทันที หรือพิมพ์รายละเอียดเพิ่มที่นี่";
+      }else if(cat==="OFFICIAL_DUTY"){
+        if(label) label.innerHTML='รายละเอียดภารกิจราชการ / ประชุมซ้อน <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น ประชุมคณะกรรมการ... หรือเลขที่หนังสือ/คำสั่ง (อย่างน้อย 10 ตัวอักษร)";
+      }else if(cat==="EXTERNAL_REPRESENTATION"){
+        if(label) label.innerHTML='สถานที่ / ภารกิจนอกสถานที่ <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="เช่น นิเทศนักศึกษาฝึกประสบการณ์ที่... เวลา ... (อย่างน้อย 10 ตัวอักษร)";
+      }else{
+        if(label) label.innerHTML='เหตุผลมาสาย / เหตุจำเป็น <span class="required">*</span>';
+        if(reasonEl) reasonEl.placeholder="ระบุเหตุผลอย่างน้อย 10 ตัวอักษร";
+      }
+    };
+    ciReqCategory?.addEventListener("change",syncSelfLateCategoryFields);
+    syncSelfLateCategoryFields();
+
+    const ciReqPhoto=document.getElementById("ciReqPhoto");
+    if(ciReqPhoto) ciReqPhoto.onchange=async()=>{
+      const preview=document.getElementById("ciReqPhotoPreview");
+      const file=ciReqPhoto.files?.[0];
+      if(!file){ selfLatePhotoPayload=null; if(preview) preview.innerHTML=""; return; }
+      if(preview) preview.innerHTML='<span class="muted">กำลังย่อขนาดรูปภาพ…</span>';
+      try{
+        const compressed=await compressEvidenceImageFile(file);
+        selfLatePhotoPayload={dataUrl:compressed.dataUrl,name:compressed.name};
+        if(preview){
+          preview.innerHTML=
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'+
+              '<img src="'+esc(compressed.dataUrl)+'" alt="ตัวอย่างรูปแนบ" style="max-height:84px;border-radius:6px;border:1px solid #cbd5e1">'+
+              '<span class="muted">'+esc(compressed.name)+' ('+Math.max(1,Math.round(compressed.bytes/1024))+' KB)</span>'+
+              '<button type="button" class="btn secondary mini" id="clearSelfReqPhotoBtn">ลบรูป</button>'+
+            '</div>';
+          document.getElementById("clearSelfReqPhotoBtn").onclick=()=>{
+            selfLatePhotoPayload=null; ciReqPhoto.value=""; preview.innerHTML="";
+          };
+        }
+      }catch(e){
+        selfLatePhotoPayload=null; ciReqPhoto.value="";
+        if(preview) preview.innerHTML='<div class="alert warn">'+esc(e?.message||"แนบรูปไม่สำเร็จ")+'</div>';
+      }
+    };
+
+    const submitLateReqBtn=document.getElementById("submitLateReqBtn");
+    if(submitLateReqBtn) submitLateReqBtn.onclick=async()=>{
+      const activityId=document.getElementById("ciAct")?.value;
+      const category=document.getElementById("ciReqCategory")?.value||"OTHER";
+      const teachCourse=String(document.getElementById("ciReqTeachCourse")?.value||"").trim();
+      const teachTime=String(document.getElementById("ciReqTeachTime")?.value||"").trim();
+      const freeReason=String(document.getElementById("ciReqReason")?.value||"").trim();
+      let reason=freeReason;
+      if(category==="TEACHING"){
+        const parts=[];
+        if(teachCourse) parts.push("วิชา "+teachCourse);
+        if(teachTime) parts.push("เวลา/ห้อง "+teachTime);
+        if(freeReason) parts.push(freeReason);
+        if(parts.length) reason="ติดงานสอน/คุมสอบ: "+parts.join(" • ");
+      }
+      const msg=document.getElementById("ciReqMsg");
+      if(!activityId){
+        if(msg) msg.innerHTML='<div class="alert warn">กรุณาเลือกกิจกรรมก่อนส่งคำขอ</div>';
+        return;
+      }
+      if(reason.length<10){
+        if(msg){
+          msg.innerHTML='<div class="alert warn">'+
+            (category==="TEACHING"
+              ? 'กรุณากรอกรหัสวิชา/หมู่เรียน และเวลาสอน หรือระบุรายละเอียดอย่างน้อย 10 ตัวอักษร'
+              : 'กรุณาระบุเหตุผลมาสาย/ติดภารกิจอย่างน้อย 10 ตัวอักษร')+
+            '</div>';
+        }
+        return;
+      }
+      submitLateReqBtn.disabled=true;
+      try{
+        const payload={activityId,category,reason};
+        if(selfLatePhotoPayload) payload.evidenceImage=selfLatePhotoPayload;
+        await api("/api/late-checkin-requests",{
+          method:"POST",
+          body:JSON.stringify(payload)
+        });
+        if(msg){
+          msg.innerHTML='<div class="alert ok"><b>ส่งคำขอ Check-in มาสายแล้ว</b><br>กรุณาแจ้งผู้จัดกิจกรรมหน้าห้องเพื่อกดอนุมัติรับเข้างาน เมื่ออนุมัติแล้วตอนเลิกงานให้สแกน Check-out QR ตามปกติ</div>';
+        }
+        setTimeout(()=>renderAttendance(v),650);
+      }catch(e){
+        if(!msg) return;
+        if(e?.message==="QR_CHECKIN_STILL_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังอยู่ในช่วงเวลา Check-in ปกติ</b><br>เปิดถึง '+esc(fmt(e.data?.checkinCloseAt))+' กรุณาสแกน Dynamic Check-in QR ด้านบนได้เลย</div>';
+        }else if(e?.message==="QR_CHECKIN_NOT_OPEN"){
+          msg.innerHTML='<div class="alert warn"><b>ยังไม่ถึงเวลาเปิด Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
+        }else if(e?.message==="ACTIVITY_ALREADY_ENDED"){
+          msg.innerHTML='<div class="alert bad"><b>กิจกรรมสิ้นสุดเวลาไปแล้ว</b><br>สิ้นสุดเมื่อ '+esc(fmt(e.data?.endAt))+' ไม่สามารถส่งคำขอ Check-in มาสายย้อนหลังได้</div>';
+        }else if(e?.message==="LATE_CHECKIN_REQUEST_ALREADY_PENDING"){
+          msg.innerHTML='<div class="alert warn">ท่านมีคำขอ Check-in มาสายสำหรับกิจกรรมนี้ที่รออนุมัติอยู่แล้ว กรุณารอผู้จัดกิจกรรมกดยืนยัน</div>';
+        }else if(e?.message==="ALREADY_CHECKED_IN"||e?.message==="ACTIVITY_ALREADY_COMPLETED"){
+          msg.innerHTML='<div class="alert ok">ท่านมีรายการเข้าร่วมกิจกรรมนี้อยู่แล้ว ไม่ต้องส่งคำขอซ้ำ</div>';
+        }else if(e?.message==="ACTIVITY_PARTICIPATION_NOT_ALLOWED"){
+          msg.innerHTML='<div class="alert bad">บัญชีของท่านไม่อยู่ในกลุ่มหรือรายชื่อผู้มีสิทธิ์เข้าร่วมกิจกรรมนี้</div>';
+        }else{
+          msg.innerHTML=errorBox(e);
+        }
+      }finally{
+        if(document.body.contains(submitLateReqBtn)) syncCheckinActions();
+      }
+    };
+
     const ciAssistCategory=document.getElementById("ciAssistCategory");
     const syncLateCategoryFields=()=>{
       const cat=ciAssistCategory?.value||"TEACHING";
@@ -2924,6 +3176,12 @@
         document.getElementById("sameDeviceTestBtn"),
         document.getElementById("manualTokenBtn"),
         document.getElementById("ciBtn"),
+        document.getElementById("submitLateReqBtn"),
+        document.getElementById("ciReqCategory"),
+        document.getElementById("ciReqTeachCourse"),
+        document.getElementById("ciReqTeachTime"),
+        document.getElementById("ciReqReason"),
+        document.getElementById("ciReqPhoto"),
       ].filter(Boolean);
       controls.forEach(control=>{
         control.disabled=immutable;
@@ -3130,7 +3388,7 @@
           msg.innerHTML = '<div class="alert warn"><b>ยังไม่ถึงเวลา Check-in</b><br>เปิด '+esc(fmt(e.data?.checkinOpenAt))+' ถึง '+esc(fmt(e.data?.checkinCloseAt))+'</div>';
           await stopScanner();
         } else if (e?.message === "QR_CHECKIN_CLOSED") {
-          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากติดภารกิจหรือมีเหตุจำเป็น ให้ติดต่อผู้จัดกิจกรรมหรือผู้ดูแลระบบเพื่อบันทึก Check-in มาสาย (กรณีพิเศษ)</div>';
+          msg.innerHTML = '<div class="alert bad"><b>หมดเวลา Check-in แล้ว</b><br>หากติดงานสอนหรือภารกิจ กดเปิดกล่อง “🙋 ส่งคำขอ Check-in มาสายด้วยตนเอง” ด้านล่างเพื่อส่งคำขอพร้อมหลักฐานให้ผู้จัดอนุมัติรับเข้างาน</div>';
           await stopScanner();
         } else if (e?.message === "INVALID_OR_EXPIRED_DEMO_QR" || e?.message === "TOKEN_EXPIRED") {
           msg.innerHTML = '<div class="alert warn"><b>QR ใช้ไม่ได้หรือหมดอายุ</b><br>ให้สแกน Dynamic QR ใบล่าสุดอีกครั้ง</div>';
@@ -4730,7 +4988,11 @@
       ACTIVITY_PERMISSION_UPDATED:"ปรับสิทธิ์กิจกรรม",
       ACTIVITY_PERMISSION_REVOKED:"ถอนสิทธิ์กิจกรรม",
       ACTIVITY_ASSIGNMENTS_UPDATED:"ปรับผู้รับผิดชอบกิจกรรม",
-      ACTIVITY_PARTICIPATION_UPDATED:"ปรับเงื่อนไขผู้เข้าร่วมกิจกรรม"
+      ACTIVITY_PARTICIPATION_UPDATED:"ปรับเงื่อนไขผู้เข้าร่วมกิจกรรม",
+      STAFF_ASSISTED_LATE_CHECKIN:"บันทึก Check-in มาสาย (เจ้าหน้าที่ช่วย)",
+      LATE_CHECKIN_REQUESTED:"ส่งคำขอ Check-in มาสายด้วยตนเอง",
+      LATE_CHECKIN_REQUEST_APPROVED:"อนุมัติคำขอ Check-in มาสาย",
+      LATE_CHECKIN_REQUEST_REJECTED:"ไม่อนุมัติคำขอ Check-in มาสาย"
     };
     return map[code] || String(code || "ไม่ระบุ");
   }

@@ -9,6 +9,7 @@ const EXPECTED_MIGRATIONS = [
   "20261001133000_activity_research_classification",
   "20261001150000_guest_participation",
   "20261226000000_late_checkin_assist",
+  "20261226070000_late_checkin_requests",
 ];
 
 const EXPECTED_TABLES = [

@@ -209,6 +209,7 @@
       attendance: [],
       reviews: [],
       participantResponses: [],
+      lateCheckinRequests: [],
       groundTruthLabels: [],
       groundTruthCases: [],
       models: [],
@@ -521,6 +522,7 @@
 
   function ensureParticipantResponseState(data) {
     if(!Array.isArray(data.participantResponses)) data.participantResponses=[];
+    if(!Array.isArray(data.lateCheckinRequests)) data.lateCheckinRequests=[];
     return data;
   }
 
@@ -1487,6 +1489,185 @@
         dataUrl:latestPr.evidenceImageData,mime:latestPr.evidenceImageMime,
         name:latestPr.evidenceImageName,sha256:latestPr.evidenceImageSha256
       };
+    }
+
+    function hydrateLateCheckinRequest(item) {
+      const {evidenceImageData,...rest}=item;
+      const a=activity(item.activityId);
+      const isSelf=item.userId===who.id;
+      const isAdmin=who.role==="ADMIN";
+      const isOperator=Boolean(a&&canManageActivity(who,a));
+      return {
+        ...rest,
+        hasEvidenceImage:Boolean(evidenceImageData),
+        user:userPublic(actor(item.userId)),
+        reviewedBy:item.reviewedById?userPublic(actor(item.reviewedById)):null,
+        activity:a?{id:a.id,title:a.title,category:a.category,startAt:a.startAt,endAt:a.endAt,checkinOpenAt:a.checkinOpenAt,checkinCloseAt:a.checkinCloseAt,organizerId:a.organizerId,pilotClosedAt:a.pilotClosedAt||null}:null,
+        canDecide:Boolean((isAdmin||(isOperator&&!isSelf))&&item.status==="PENDING"&&!a?.pilotClosedAt)
+      };
+    }
+
+    if (p === "/api/late-checkin-requests" && method === "GET") {
+      const activityId=String(url.searchParams.get("activityId")||"").trim();
+      const status=String(url.searchParams.get("status")||"").trim().toUpperCase();
+      let rows=[...(state.lateCheckinRequests||[])];
+      if(activityId) rows=rows.filter(x=>x.activityId===activityId);
+      if(["PENDING","APPROVED","REJECTED"].includes(status)) rows=rows.filter(x=>x.status===status);
+      rows=rows.filter(item=>{
+        if(item.userId===who.id||who.role==="ADMIN") return true;
+        const a=activity(item.activityId);
+        if(!a) return false;
+        return canManageActivity(who,a)||(who.role==="STAFF"&&isActivityAssignment(who,a,"VERIFIER"));
+      });
+      const order={PENDING:0,APPROVED:1,REJECTED:2};
+      rows.sort((x,y)=>(order[x.status]??9)-(order[y.status]??9)||String(y.requestedAt).localeCompare(String(x.requestedAt)));
+      return {ok:true,requests:rows.map(hydrateLateCheckinRequest)};
+    }
+
+    if (p === "/api/late-checkin-requests" && method === "POST") {
+      const activityId=String(b.activityId||"").trim();
+      if(!activityId) err("ACTIVITY_ID_REQUIRED",400);
+      const a=activity(activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      ensureDemoActivityMutable(a);
+      if(who.status!=="ACTIVE") err("USER_INACTIVE",409);
+
+      const now=new Date();
+      const windowState=checkinWindowState(a,now.getTime());
+      if(windowState.code==="QR_CHECKIN_NOT_OPEN"){
+        const e=new Error("QR_CHECKIN_NOT_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_NOT_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(windowState.code==="QR_CHECKIN_OPEN"){
+        const e=new Error("QR_CHECKIN_STILL_OPEN");e.status=409;
+        e.data={ok:false,error:"QR_CHECKIN_STILL_OPEN",checkinOpenAt:windowState.checkinOpenAt,checkinCloseAt:windowState.checkinCloseAt};
+        throw e;
+      }
+      if(now.getTime()>new Date(a.endAt).getTime()){
+        const e=new Error("ACTIVITY_ALREADY_ENDED");e.status=409;
+        e.data={ok:false,error:"ACTIVITY_ALREADY_ENDED",endAt:a.endAt};
+        throw e;
+      }
+
+      const category=normalizeCheckinExceptionCategory(b.category);
+      if(!category) err("INVALID_CHECKIN_EXCEPTION_CATEGORY",400);
+      const reason=String(b.reason||"").trim();
+      if(reason.length<10) err("CHECKIN_EXCEPTION_REASON_REQUIRED",400);
+      const parsedImage=parseDemoEvidenceImage(b.evidenceImage);
+      if(!parsedImage.ok) err(parsedImage.error,400);
+      const image=parsedImage.value;
+
+      let participationAllowed=a.participationMode==="OPEN"||!a.participationMode;
+      if(a.participationMode==="ROSTER") participationAllowed=(a.participants||[]).some(x=>x.userId===who.id&&x.status!=="CANCELLED");
+      if(a.participationMode==="GROUP") participationAllowed=Boolean(who.department?.code&&(a.allowedDepartmentCodes||[]).includes(who.department.code));
+      if(!participationAllowed) err("ACTIVITY_PARTICIPATION_NOT_ALLOWED",403);
+
+      const existingAttendance=state.attendance.find(r=>r.activityId===a.id&&r.userId===who.id&&!r.isVoided);
+      if(existingAttendance) err(existingAttendance.checkoutAt?"ACTIVITY_ALREADY_COMPLETED":"ALREADY_CHECKED_IN",409);
+
+      const pending=(state.lateCheckinRequests||[]).find(x=>x.activityId===a.id&&x.userId===who.id&&x.status==="PENDING");
+      if(pending) err("LATE_CHECKIN_REQUEST_ALREADY_PENDING",409);
+
+      const created={
+        id:uid("DEMO-LCR"),activityId:a.id,userId:who.id,category,reason,
+        evidenceImageData:image?.dataUrl||null,evidenceImageMime:image?.mime||null,
+        evidenceImageName:image?.name||null,evidenceImageSha256:image?.sha256||null,
+        status:"PENDING",requestedAt:now.toISOString(),
+        reviewedById:null,reviewedAt:null,decisionNote:null,approvedAttendanceId:null
+      };
+      state.lateCheckinRequests.unshift(created);
+      audit(who.id,"LATE_CHECKIN_REQUESTED","LateCheckinRequest",created.id,{
+        demo:true,activityId:a.id,userId:who.id,category,reason,
+        hasEvidenceImage:Boolean(image),evidenceImageSha256:image?.sha256||null
+      });
+      save();
+      return {ok:true,request:hydrateLateCheckinRequest(created)};
+    }
+
+    m = p.match(/^\/api\/late-checkin-requests\/([^/]+)\/evidence-image$/);
+    if (m && method==="GET") {
+      const item=(state.lateCheckinRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("LATE_CHECKIN_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId);
+      const isOwner=item.userId===who.id;
+      const isAdmin=who.role==="ADMIN";
+      const isOperator=Boolean(a&&canManageActivity(who,a));
+      const isReviewer=Boolean(a&&who.role==="STAFF"&&isActivityAssignment(who,a,"VERIFIER"));
+      if(!isOwner&&!isAdmin&&!isOperator&&!isReviewer) err("EVIDENCE_IMAGE_FORBIDDEN",403);
+      if(!item.evidenceImageData) err("EVIDENCE_IMAGE_NOT_FOUND",404);
+      return {
+        ok:true,dataUrl:item.evidenceImageData,mime:item.evidenceImageMime,
+        name:item.evidenceImageName,sha256:item.evidenceImageSha256
+      };
+    }
+
+    m = p.match(/^\/api\/late-checkin-requests\/([^/]+)\/approve$/);
+    if (m && method==="POST") {
+      const item=(state.lateCheckinRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("LATE_CHECKIN_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      if(item.userId===who.id&&who.role!=="ADMIN") err("SELF_APPROVAL_FORBIDDEN",409);
+      ensureDemoActivityMutable(a);
+      if(item.status!=="PENDING") err("LATE_CHECKIN_REQUEST_ALREADY_DECIDED",409);
+
+      const now=new Date();
+      if(now.getTime()>new Date(a.endAt).getTime()){
+        const e=new Error("ACTIVITY_ALREADY_ENDED");e.status=409;
+        e.data={ok:false,error:"ACTIVITY_ALREADY_ENDED",endAt:a.endAt};
+        throw e;
+      }
+      const existingAttendance=state.attendance.find(r=>r.activityId===a.id&&r.userId===item.userId&&!r.isVoided);
+      if(existingAttendance) err(existingAttendance.checkoutAt?"ACTIVITY_ALREADY_COMPLETED":"ALREADY_CHECKED_IN",409);
+
+      const windowState=checkinWindowState(a,now.getTime());
+      const lateMinutes=Math.max(0,Math.round((now.getTime()-new Date(windowState.checkinCloseAt).getTime())/60000));
+      const note=String(b.note||"").trim()||null;
+      const createdAt=now.toISOString();
+      const row={
+        id:uid("DEMO-ATT"),activityId:a.id,userId:item.userId,createdAt,checkinAt:createdAt,
+        checkinMethod:"STAFF_ASSISTED_LATE",checkinExceptionCategory:item.category,checkinExceptionReason:item.reason,
+        checkinEvidenceImageData:item.evidenceImageData||null,checkinEvidenceImageMime:item.evidenceImageMime||null,
+        checkinEvidenceImageName:item.evidenceImageName||null,checkinEvidenceImageSha256:item.evidenceImageSha256||null,
+        checkoutAt:null,attendanceStatus:"LATE",qrValid:false,identityVerified:true,signatureVerified:false,
+        scanAttempts:0,staffVerification:null,consistencyResult:null,finalEvidenceStatus:null,
+        checkoutQrValid:false,checkoutMethod:null,checkoutExceptionReason:null,
+        captureSource:"LATE_CHECKIN_REQUEST_APPROVED",syntheticTest:false
+      };
+      state.attendance.unshift(row);
+      item.status="APPROVED";
+      item.reviewedById=who.id;
+      item.reviewedAt=createdAt;
+      item.decisionNote=note;
+      item.approvedAttendanceId=row.id;
+      audit(who.id,"LATE_CHECKIN_REQUEST_APPROVED","LateCheckinRequest",item.id,{
+        demo:true,activityId:a.id,userId:item.userId,attendanceId:row.id,
+        category:item.category,requestedAt:item.requestedAt,lateMinutes,note,
+        hasEvidenceImage:Boolean(item.evidenceImageData),evidenceImageSha256:item.evidenceImageSha256||null
+      });
+      save();
+      return {ok:true,request:hydrateLateCheckinRequest(item),attendance:hydrateAttendance(row),lateMinutes};
+    }
+
+    m = p.match(/^\/api\/late-checkin-requests\/([^/]+)\/reject$/);
+    if (m && method==="POST") {
+      const item=(state.lateCheckinRequests||[]).find(x=>x.id===decodeURIComponent(m[1]));
+      if(!item) err("LATE_CHECKIN_REQUEST_NOT_FOUND",404);
+      const a=activity(item.activityId); if(!a) err("ACTIVITY_NOT_FOUND",404);
+      if(!(who.role==="ADMIN"||canManageActivity(who,a))) err("OPERATIONAL_ACTIVITY_ASSIGNMENT_REQUIRED",403);
+      ensureDemoActivityMutable(a);
+      if(item.status!=="PENDING") err("LATE_CHECKIN_REQUEST_ALREADY_DECIDED",409);
+      const reason=String(b.reason||"").trim();
+      if(reason.length<5) err("REJECT_REASON_REQUIRED",400);
+      item.status="REJECTED";
+      item.reviewedById=who.id;
+      item.reviewedAt=iso();
+      item.decisionNote=reason;
+      audit(who.id,"LATE_CHECKIN_REQUEST_REJECTED","LateCheckinRequest",item.id,{
+        demo:true,activityId:a.id,userId:item.userId,reason
+      });
+      save();
+      return {ok:true,request:hydrateLateCheckinRequest(item)};
     }
 
     m = p.match(/^\/api\/attendance\/([^/]+)\/checkout$/);
