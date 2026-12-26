@@ -1,0 +1,158 @@
+name: ACTIVA-AI Early Check-out Requests DB Migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type MIGRATE-ACTIVA-EARLY-CHECKOUT-REQUESTS to continue'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: Production
+    defaults:
+      run:
+        working-directory: ACTIVA-AI
+    env:
+      DATABASE_URL: ${{ secrets.ACTIVA_PRODUCTION_DATABASE_URL }}
+      ACTIVA_ECR_MIGRATION_REF: 4ecdd054407d02d99394c6f1e0b0a96c2bd3e397
+
+    steps:
+      - name: Validate human operator confirmation
+        working-directory: .
+        shell: bash
+        run: |
+          test "${{ inputs.confirm }}" = "MIGRATE-ACTIVA-EARLY-CHECKOUT-REQUESTS" || {
+            echo "Confirmation mismatch; refusing Production database migration."
+            exit 1
+          }
+
+      - name: Checkout pinned EarlyCheckoutRequest schema and migration
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ACTIVA_ECR_MIGRATION_REF }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ACTIVA-AI/package-lock.json
+
+      - name: Install dependencies and generate reviewed Prisma Client
+        run: |
+          npm ci
+          npx prisma generate
+
+      - name: Verify Neon and exact eight-migration baseline
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { PrismaClient } from '@prisma/client';
+          import fs from 'node:fs';
+          const raw = String(process.env.DATABASE_URL || '');
+          if (!raw) throw new Error('Production database secret missing');
+          const url = new URL(raw);
+          if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname.endsWith('.neon.tech')) {
+            throw new Error('Refusing unexpected Production database target');
+          }
+          const p = new PrismaClient();
+          try {
+            const names = (await p.$queryRawUnsafe(
+              'SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name'
+            )).map((x) => x.migration_name);
+            const before = [
+              '20260926000000_initial_baseline',
+              '20260927170000_participant_response_workflow',
+              '20260928094500_position_role_separation',
+              '20261001110000_external_blind_reviewer_sessions',
+              '20261001133000_activity_research_classification',
+              '20261001150000_guest_participation',
+              '20261226000000_late_checkin_assist',
+              '20261226070000_late_checkin_requests',
+            ];
+            const after = [...before, '20261226080000_early_checkout_requests'];
+            if (JSON.stringify(names) !== JSON.stringify(before) && JSON.stringify(names) !== JSON.stringify(after)) {
+              throw new Error('Unexpected migration baseline; refusing Production changes');
+            }
+            const counts = (await p.$queryRawUnsafe(
+              'SELECT (SELECT COUNT(*)::int FROM "User") AS users, (SELECT COUNT(*)::int FROM "Activity") AS activities, (SELECT COUNT(*)::int FROM "AttendanceRecord") AS attendance, (SELECT COUNT(*)::int FROM "ParticipantResponse") AS responses, (SELECT COUNT(*)::int FROM "LateCheckinRequest") AS late_requests'
+            ))[0];
+            fs.writeFileSync('/tmp/activa-ecr-baseline.json', JSON.stringify(counts));
+            console.log('Neon target and eight-migration baseline verified:', JSON.stringify(counts));
+          } finally {
+            await p.$disconnect();
+          }
+          NODE
+
+      - name: Apply pinned additive EarlyCheckoutRequest migration
+        run: npx prisma migrate deploy
+
+      - name: Verify EarlyCheckoutRequest table, AttendanceRecord columns, and old row preservation
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { PrismaClient } from '@prisma/client';
+          import fs from 'node:fs';
+          const p = new PrismaClient();
+          try {
+            const names = (await p.$queryRawUnsafe(
+              'SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name'
+            )).map((x) => x.migration_name);
+            const expected = [
+              '20260926000000_initial_baseline',
+              '20260927170000_participant_response_workflow',
+              '20260928094500_position_role_separation',
+              '20261001110000_external_blind_reviewer_sessions',
+              '20261001133000_activity_research_classification',
+              '20261001150000_guest_participation',
+              '20261226000000_late_checkin_assist',
+              '20261226070000_late_checkin_requests',
+              '20261226080000_early_checkout_requests',
+            ];
+            if (JSON.stringify(names) !== JSON.stringify(expected)) {
+              throw new Error('EarlyCheckoutRequest migration set mismatch');
+            }
+            const tables = (await p.$queryRawUnsafe(
+              "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
+            )).map((x) => x.table_name);
+            if (!tables.includes('EarlyCheckoutRequest')) {
+              throw new Error('EarlyCheckoutRequest table missing');
+            }
+            const cols = (await p.$queryRawUnsafe(
+              "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='AttendanceRecord'"
+            ));
+            const colMap = new Map(cols.map((c) => [c.column_name, c.is_nullable]));
+            for (const col of [
+              'checkoutExceptionCategory',
+              'checkoutEvidenceImageData',
+              'checkoutEvidenceImageMime',
+              'checkoutEvidenceImageName',
+              'checkoutEvidenceImageSha256',
+            ]) {
+              if (colMap.get(col) !== 'YES') {
+                throw new Error('Expected nullable AttendanceRecord column missing: ' + col);
+              }
+            }
+            const current = (await p.$queryRawUnsafe(
+              'SELECT (SELECT COUNT(*)::int FROM "User") AS users, (SELECT COUNT(*)::int FROM "Activity") AS activities, (SELECT COUNT(*)::int FROM "AttendanceRecord") AS attendance, (SELECT COUNT(*)::int FROM "ParticipantResponse") AS responses, (SELECT COUNT(*)::int FROM "LateCheckinRequest") AS late_requests'
+            ))[0];
+            const original = JSON.parse(fs.readFileSync('/tmp/activa-ecr-baseline.json', 'utf8'));
+            for (const key of ['users', 'activities', 'attendance', 'responses', 'late_requests']) {
+              if (current[key] !== original[key]) {
+                throw new Error('Operational row count changed: ' + key);
+              }
+            }
+            console.log('EarlyCheckoutRequest schema verified: nine migrations, table & 5 nullable columns created, unchanged operational counts');
+          } finally {
+            await p.$disconnect();
+          }
+          NODE
+
+      - name: Confirm Prisma migration status
+        run: npx prisma migrate status
