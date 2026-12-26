@@ -1314,6 +1314,70 @@ app.get("/api/dashboard/summary", async (req, res) => {
   });
 });
 
+const CHECKIN_EXCEPTION_CATEGORIES = new Set([
+  "TEACHING",
+  "OFFICIAL_DUTY",
+  "EXTERNAL_REPRESENTATION",
+  "OTHER",
+]);
+const EVIDENCE_IMAGE_MAX_BYTES = 512 * 1024;
+const EVIDENCE_IMAGE_DATA_URL_RE = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\r\n]+)$/;
+
+function normalizeCheckinExceptionCategory(value) {
+  const raw = String(value ?? "").trim().toUpperCase();
+  if (!raw) return "OTHER";
+  if (!CHECKIN_EXCEPTION_CATEGORIES.has(raw)) return null;
+  return raw;
+}
+
+function parseEvidenceImage(input) {
+  if (input === null || input === undefined) return { ok: true, value: null };
+  if (typeof input !== "object") return { ok: false, error: "INVALID_EVIDENCE_IMAGE" };
+  const rawDataUrl = String(input.dataUrl || "").trim();
+  if (!rawDataUrl) return { ok: true, value: null };
+  const match = rawDataUrl.match(EVIDENCE_IMAGE_DATA_URL_RE);
+  if (!match) return { ok: false, error: "INVALID_EVIDENCE_IMAGE" };
+  const mime = match[1];
+  const base64Body = match[2].replace(/\s+/g, "");
+  const buf = Buffer.from(base64Body, "base64");
+  if (!buf.length) return { ok: false, error: "INVALID_EVIDENCE_IMAGE" };
+  if (buf.length > EVIDENCE_IMAGE_MAX_BYTES) return { ok: false, error: "EVIDENCE_IMAGE_TOO_LARGE" };
+  const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
+  const safeName = String(input.name || "evidence.jpg")
+    .replace(/[\r\n\0\\/]+/g, "_")
+    .trim()
+    .slice(0, 120) || "evidence.jpg";
+  return {
+    ok: true,
+    value: {
+      dataUrl: `data:${mime};base64,${buf.toString("base64")}`,
+      mime,
+      name: safeName,
+      sha256,
+    },
+  };
+}
+
+function sanitizeParticipantResponsePublic(item) {
+  if (!item) return null;
+  const { evidenceImageData, ...rest } = item;
+  return {
+    ...rest,
+    hasEvidenceImage: Boolean(evidenceImageData),
+  };
+}
+
+function sanitizeAttendancePublic(row) {
+  if (!row) return null;
+  const { checkinEvidenceImageData, participantResponses, ...rest } = row;
+  const latestResponse = Array.isArray(participantResponses) ? participantResponses[0] || null : (row.participantResponse || null);
+  return {
+    ...rest,
+    hasCheckinEvidenceImage: Boolean(checkinEvidenceImageData),
+    participantResponse: sanitizeParticipantResponsePublic(latestResponse),
+  };
+}
+
 app.get("/api/attendance", async (req, res) => {
   const filters = [];
   const includeVoided =
@@ -1352,11 +1416,7 @@ app.get("/api/attendance", async (req, res) => {
     },
     orderBy: { createdAt: "desc" },
   });
-  res.json({ ok: true, attendance: rows.map((row)=>({
-    ...row,
-    participantResponse: row.participantResponses?.[0] || null,
-    participantResponses: undefined,
-  })) });
+  res.json({ ok: true, attendance: rows.map(sanitizeAttendancePublic) });
 });
 
 app.get("/api/activities", async (_req, res) => {
@@ -2262,10 +2322,21 @@ app.post("/api/attendance/checkin-assist", async (req, res) => {
     });
   }
 
+  const category = normalizeCheckinExceptionCategory(b.category);
+  if (!category) {
+    return res.status(400).json({ ok: false, error: "INVALID_CHECKIN_EXCEPTION_CATEGORY" });
+  }
+
   const reason = String(b.reason || "").trim();
   if (reason.length < 10) {
     return res.status(400).json({ ok: false, error: "CHECKIN_EXCEPTION_REASON_REQUIRED" });
   }
+
+  const parsedImage = parseEvidenceImage(b.evidenceImage);
+  if (!parsedImage.ok) {
+    return res.status(400).json({ ok: false, error: parsedImage.error });
+  }
+  const image = parsedImage.value;
 
   const user = await resolveUserRef(b.userId);
   if (!user) return res.status(404).json({ ok: false, error: "USER_NOT_FOUND" });
@@ -2318,7 +2389,12 @@ app.post("/api/attendance/checkin-assist", async (req, res) => {
       userId: user.id,
       checkinAt: now,
       checkinMethod: "STAFF_ASSISTED_LATE",
+      checkinExceptionCategory: category,
       checkinExceptionReason: reason,
+      checkinEvidenceImageData: image?.dataUrl || null,
+      checkinEvidenceImageMime: image?.mime || null,
+      checkinEvidenceImageName: image?.name || null,
+      checkinEvidenceImageSha256: image?.sha256 || null,
       attendanceStatus: "LATE",
       qrValid: false,
       identityVerified: true,
@@ -2329,16 +2405,70 @@ app.post("/api/attendance/checkin-assist", async (req, res) => {
   await audit(req, "STAFF_ASSISTED_LATE_CHECKIN", "AttendanceRecord", row.id, {
     activityId: activity.id,
     userId: user.id,
+    category,
     reason,
     checkinWindowState: windowState.code,
     lateMinutes,
+    hasEvidenceImage: Boolean(image),
+    evidenceImageSha256: image?.sha256 || null,
   });
   res.status(201).json({
     ok: true,
-    attendance: row,
+    attendance: sanitizeAttendancePublic(row),
     exception: true,
     windowState: windowState.code,
     lateMinutes,
+  });
+});
+
+app.get("/api/attendance/:attendanceId/evidence-image", async (req, res) => {
+  const source = String(req.query.source || "checkin").trim().toLowerCase();
+  if (!["checkin", "response"].includes(source)) {
+    return res.status(400).json({ ok: false, error: "INVALID_EVIDENCE_IMAGE_SOURCE" });
+  }
+  const attendance = await prisma.attendanceRecord.findUnique({
+    where: { id: req.params.attendanceId },
+    include: {
+      activity: true,
+      participantResponses: { orderBy: { submittedAt: "desc" }, take: 1 },
+    },
+  });
+  if (!attendance) return res.status(404).json({ ok: false, error: "ATTENDANCE_NOT_FOUND" });
+
+  const isOwner = Boolean(attendance.userId && attendance.userId === req.activaUser?.id);
+  const isAdmin = req.activaUser?.role === "ADMIN";
+  const isOperator = await canManageActivity(req, attendance.activity);
+  const isReviewer = await canReviewActivity(req, attendance.activityId);
+  if (!isOwner && !isAdmin && !isOperator && !isReviewer) {
+    return res.status(403).json({ ok: false, error: "EVIDENCE_IMAGE_FORBIDDEN" });
+  }
+
+  res.setHeader("Cache-Control", "no-store");
+  if (source === "checkin") {
+    if (!attendance.checkinEvidenceImageData) {
+      return res.status(404).json({ ok: false, error: "EVIDENCE_IMAGE_NOT_FOUND" });
+    }
+    return res.json({
+      ok: true,
+      source: "checkin",
+      dataUrl: attendance.checkinEvidenceImageData,
+      mime: attendance.checkinEvidenceImageMime,
+      name: attendance.checkinEvidenceImageName,
+      sha256: attendance.checkinEvidenceImageSha256,
+    });
+  }
+
+  const latestResponse = attendance.participantResponses?.[0] || null;
+  if (!latestResponse?.evidenceImageData) {
+    return res.status(404).json({ ok: false, error: "EVIDENCE_IMAGE_NOT_FOUND" });
+  }
+  return res.json({
+    ok: true,
+    source: "response",
+    dataUrl: latestResponse.evidenceImageData,
+    mime: latestResponse.evidenceImageMime,
+    name: latestResponse.evidenceImageName,
+    sha256: latestResponse.evidenceImageSha256,
   });
 });
 
@@ -2787,11 +2917,20 @@ app.post("/api/participant-response/:attendanceId", requireRoles("PARTICIPANT"),
   if (response.length < 3) {
     return res.status(400).json({ ok:false, error:"PARTICIPANT_RESPONSE_REQUIRED" });
   }
+  const parsedImage = parseEvidenceImage(req.body?.evidenceImage);
+  if (!parsedImage.ok) {
+    return res.status(400).json({ ok:false, error:parsedImage.error });
+  }
+  const image = parsedImage.value;
   const item = await prisma.participantResponse.create({
     data: {
       attendanceId: attendance.id,
       userId: req.activaUser.id,
       response,
+      evidenceImageData: image?.dataUrl || null,
+      evidenceImageMime: image?.mime || null,
+      evidenceImageName: image?.name || null,
+      evidenceImageSha256: image?.sha256 || null,
       requestReviewId: latest.id,
     },
   });
@@ -2803,8 +2942,14 @@ app.post("/api/participant-response/:attendanceId", requireRoles("PARTICIPANT"),
     requestReviewId: latest.id,
     participantResponseId: item.id,
     submittedAt: item.submittedAt,
+    hasEvidenceImage: Boolean(image),
+    evidenceImageSha256: image?.sha256 || null,
   });
-  res.status(201).json({ ok:true, participantResponse:item, workflowStatus:"READY_DECISION" });
+  res.status(201).json({
+    ok:true,
+    participantResponse:sanitizeParticipantResponsePublic(item),
+    workflowStatus:"READY_DECISION",
+  });
 });
 
 app.post("/api/reviews/:attendanceId", requireRoles("ADMIN", "STAFF"), async (req, res) => {

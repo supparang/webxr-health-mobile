@@ -302,13 +302,66 @@ await expectError(
   "ACTIVITY_PARTICIPATION_NOT_ALLOWED"
 );
 
-// Happy path: ORG001 records Staff-Assisted Late Check-in for P001
-const lateReason = "ติดภารกิจราชการด่วน คำสั่งที่ 123/2569 เข้าประชุมช่วงที่ 2";
+// Guard 6b: Invalid category rejected
+await expectError(
+  "/api/attendance/checkin-assist",
+  { method: "POST", body: JSON.stringify({ activityId, userId: "P001", category: "UNKNOWN_TYPE", reason: "ติดงานสอนรายวิชา CSAI2401 หมู่ 101" }) },
+  "ORG001",
+  400,
+  "INVALID_CHECKIN_EXCEPTION_CATEGORY"
+);
+
+// Guard 6c: SVG image rejected (XSS guard) and oversized image rejected
+await expectError(
+  "/api/attendance/checkin-assist",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId,
+      userId: "P001",
+      category: "TEACHING",
+      reason: "ติดงานสอนรายวิชา CSAI2401 หมู่ 101 เวลา 09.00-11.00",
+      evidenceImage: { dataUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", name: "evil.svg" },
+    }),
+  },
+  "ORG001",
+  400,
+  "INVALID_EVIDENCE_IMAGE"
+);
+
+await expectError(
+  "/api/attendance/checkin-assist",
+  {
+    method: "POST",
+    body: JSON.stringify({
+      activityId,
+      userId: "P001",
+      category: "TEACHING",
+      reason: "ติดงานสอนรายวิชา CSAI2401 หมู่ 101 เวลา 09.00-11.00",
+      evidenceImage: { dataUrl: "data:image/jpeg;base64," + "A".repeat(720000), name: "huge.jpg" },
+    }),
+  },
+  "ORG001",
+  400,
+  "EVIDENCE_IMAGE_TOO_LARGE"
+);
+
+// 1x1 valid PNG pixel for synthetic attachment test
+const tinyPngDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=";
+
+// Happy path: ORG001 records Staff-Assisted Late Check-in (TEACHING + optional schedule screenshot) for P001
+const lateReason = "ติดงานสอน/คุมสอบ: วิชา CSAI2401 หมู่ 101 • เวลา/ห้อง 09.00–11.00 น. ห้อง 15302";
 const assisted = await api.request(
   "/api/attendance/checkin-assist",
   {
     method: "POST",
-    body: JSON.stringify({ activityId, userId: "P001", reason: lateReason }),
+    body: JSON.stringify({
+      activityId,
+      userId: "P001",
+      category: "TEACHING",
+      reason: lateReason,
+      evidenceImage: { dataUrl: tinyPngDataUrl, name: "timetable-csai2401.png" },
+    }),
   },
   "ORG001"
 );
@@ -318,22 +371,43 @@ assert.equal(assisted.windowState, "QR_CHECKIN_CLOSED");
 assert(assisted.lateMinutes >= 14, "lateMinutes should reflect delay after checkinCloseAt");
 assert.equal(assisted.attendance.attendanceStatus, "LATE");
 assert.equal(assisted.attendance.checkinMethod, "STAFF_ASSISTED_LATE");
+assert.equal(assisted.attendance.checkinExceptionCategory, "TEACHING");
 assert.equal(assisted.attendance.checkinExceptionReason, lateReason);
+assert.equal(assisted.attendance.hasCheckinEvidenceImage, true);
+assert.equal(assisted.attendance.checkinEvidenceImageData, undefined, "Raw base64 must not leak in attendance list/summary payload");
 assert.equal(assisted.attendance.qrValid, false);
 assert.equal(assisted.attendance.identityVerified, true);
 
 const attendanceId = assisted.attendance.id;
 
+// Guard 6d: Access control on GET /api/attendance/:id/evidence-image
+await expectError(
+  `/api/attendance/${encodeURIComponent(attendanceId)}/evidence-image?source=checkin`,
+  { method: "GET" },
+  "T001",
+  403,
+  "EVIDENCE_IMAGE_FORBIDDEN"
+);
+const fetchedCheckinImg = await api.request(
+  `/api/attendance/${encodeURIComponent(attendanceId)}/evidence-image?source=checkin`,
+  { method: "GET" },
+  "STF001"
+);
+assert.equal(fetchedCheckinImg.ok, true);
+assert.equal(fetchedCheckinImg.mime, "image/png");
+assert.equal(fetchedCheckinImg.name, "timetable-csai2401.png");
+assert(fetchedCheckinImg.dataUrl.startsWith("data:image/png;base64,"));
+
 // Guard 7: Duplicate late check-in rejected
 await expectError(
   "/api/attendance/checkin-assist",
-  { method: "POST", body: JSON.stringify({ activityId, userId: "P001", reason: lateReason }) },
+  { method: "POST", body: JSON.stringify({ activityId, userId: "P001", category: "TEACHING", reason: lateReason }) },
   "ORG001",
   409,
   "ALREADY_CHECKED_IN"
 );
 
-// Downstream workflow: checkout-assist -> staff-verify -> evaluate -> ordinary VERIFY blocked -> OVERRIDE_VERIFY succeeds
+// Downstream workflow: checkout-assist -> staff-verify -> evaluate -> ordinary VERIFY blocked -> REQUEST_EVIDENCE -> ParticipantResponse with photo -> OVERRIDE_VERIFY
 await api.request(
   `/api/attendance/${encodeURIComponent(attendanceId)}/checkout-assist`,
   { method: "POST", body: JSON.stringify({ reason: "จบช่วงเข้าร่วมและบันทึกออกโดยเจ้าหน้าที่" }) },
@@ -361,6 +435,35 @@ await expectError(
   "REVIEW_BLOCKERS_PRESENT"
 );
 
+// Reviewer requests evidence, participant replies with teaching details + compressed screenshot
+await api.request(
+  `/api/reviews/${encodeURIComponent(attendanceId)}`,
+  { method: "POST", body: JSON.stringify({ decision: "REQUEST_EVIDENCE", reason: "ขอภาพตารางสอนรายวิชา CSAI2401 ประกอบการพิจารณา" }) },
+  "STF001"
+);
+const prRes = await api.request(
+  `/api/participant-response/${encodeURIComponent(attendanceId)}`,
+  {
+    method: "POST",
+    body: JSON.stringify({
+      response: "แนบภาพหน้าจอตารางสอนวิชา CSAI2401 หมู่ 101 เวลา 09.00-11.00 น. เรียบร้อยครับ",
+      evidenceImage: { dataUrl: tinyPngDataUrl, name: "reg-schedule.png" },
+    }),
+  },
+  "P001"
+);
+assert.equal(prRes.ok, true);
+assert.equal(prRes.participantResponse.hasEvidenceImage, true);
+assert.equal(prRes.participantResponse.evidenceImageData, undefined);
+
+const fetchedRespImg = await api.request(
+  `/api/attendance/${encodeURIComponent(attendanceId)}/evidence-image?source=response`,
+  { method: "GET" },
+  "STF001"
+);
+assert.equal(fetchedRespImg.ok, true);
+assert.equal(fetchedRespImg.name, "reg-schedule.png");
+
 // Special-case OVERRIDE_VERIFY succeeds with justification
 const reviewed = await api.request(
   `/api/reviews/${encodeURIComponent(attendanceId)}`,
@@ -368,7 +471,7 @@ const reviewed = await api.request(
     method: "POST",
     body: JSON.stringify({
       decision: "OVERRIDE_VERIFY",
-      reason: "ตรวจสอบหนังสือคำสั่งราชการ 123/2569 และพบว่ามาเข้าร่วมจริงหลังเสร็จภารกิจ",
+      reason: "ตรวจสอบตารางสอนวิชา CSAI2401 หมู่ 101 และภาพหลักฐานแนบแล้ว พบว่าติดสอนจริง",
     }),
   },
   "STF001"
@@ -379,13 +482,19 @@ const finalList = await api.request(`/api/attendance?activityId=${encodeURICompo
 const finalRow = (finalList.attendance || []).find((x) => x.id === attendanceId);
 assert.equal(finalRow?.finalEvidenceStatus, "OVERRIDE_VERIFIED");
 assert.equal(finalRow?.consistencyResult?.status, "REVIEW_REQUIRED");
+assert.equal(finalRow?.checkinExceptionCategory, "TEACHING");
+assert.equal(finalRow?.hasCheckinEvidenceImage, true);
 
-// Audit Trail contains STAFF_ASSISTED_LATE_CHECKIN
+// Audit Trail contains STAFF_ASSISTED_LATE_CHECKIN with hash and no raw base64 image
 const auditRes = await api.request("/api/audit", { method: "GET" }, "ADM001");
 const lateAudit = (auditRes.logs || []).find(
   (x) => x.action === "STAFF_ASSISTED_LATE_CHECKIN" && x.entityId === attendanceId
 );
 assert(lateAudit, "Audit trail must record STAFF_ASSISTED_LATE_CHECKIN");
+assert.equal(lateAudit.metadata?.category, "TEACHING");
 assert.equal(lateAudit.metadata?.reason, lateReason);
+assert.equal(lateAudit.metadata?.hasEvidenceImage, true);
+assert(Boolean(lateAudit.metadata?.evidenceImageSha256));
+assert.equal(lateAudit.metadata?.evidenceImageData, undefined);
 
-console.log("ACTIVA-AI V1.0.17 Staff-Assisted Late Check-in tests passed");
+console.log("ACTIVA-AI V1.0.17 Staff-Assisted Late Check-in (Hybrid + Image Evidence) tests passed");

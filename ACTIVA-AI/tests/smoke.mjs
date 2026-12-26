@@ -588,10 +588,41 @@ await reqError("/api/attendance/checkin-assist",{
 await reqError("/api/attendance/checkin-assist",{
   actor:"ORG001",method:"POST",body:{activityId:assistActivity.activity.id,userId:"P001",reason:"CI rejected while checkin window still open"}
 },409);
+await reqError("/api/attendance/checkin-assist",{
+  actor:"ORG001",method:"POST",body:{
+    activityId:lateAssistActivity.activity.id,
+    userId:"P001",
+    category:"TEACHING",
+    reason:"CI reject SVG evidence image",
+    evidenceImage:{dataUrl:"data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",name:"evil.svg"}
+  }
+},400);
+const ciTinyPng="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=";
 const lateAssisted=await req("/api/attendance/checkin-assist",{
-  actor:"ORG001",method:"POST",body:{activityId:lateAssistActivity.activity.id,userId:"P001",reason:"CI official duty late arrival exception"}
+  actor:"ORG001",method:"POST",body:{
+    activityId:lateAssistActivity.activity.id,
+    userId:"P001",
+    category:"TEACHING",
+    reason:"CI teaching conflict CSAI2401 sec 101 09:00-11:00",
+    evidenceImage:{dataUrl:ciTinyPng,name:"schedule.png"}
+  }
 });
-assert(lateAssisted.attendance?.checkinMethod==="STAFF_ASSISTED_LATE" && lateAssisted.attendance?.qrValid===false && lateAssisted.attendance?.attendanceStatus==="LATE","staff-assisted late check-in evidence missing");
+assert(
+  lateAssisted.attendance?.checkinMethod==="STAFF_ASSISTED_LATE" &&
+  lateAssisted.attendance?.checkinExceptionCategory==="TEACHING" &&
+  lateAssisted.attendance?.hasCheckinEvidenceImage===true &&
+  lateAssisted.attendance?.checkinEvidenceImageData===undefined &&
+  lateAssisted.attendance?.qrValid===false &&
+  lateAssisted.attendance?.attendanceStatus==="LATE",
+  "staff-assisted late check-in evidence missing"
+);
+await reqError("/api/attendance/"+encodeURIComponent(lateAssisted.attendance.id)+"/evidence-image?source=checkin",{
+  actor:"P002",method:"GET"
+},403);
+const lateImg=await req("/api/attendance/"+encodeURIComponent(lateAssisted.attendance.id)+"/evidence-image?source=checkin",{
+  actor:"ADM001",method:"GET"
+});
+assert(lateImg.ok===true && lateImg.mime==="image/png" && Boolean(lateImg.sha256),"evidence image retrieval failed");
 await req("/api/attendance/"+encodeURIComponent(lateAssisted.attendance.id)+"/checkout-assist",{
   actor:"ORG001",method:"POST",body:{reason:"CI late arrival checkout assist"}
 });

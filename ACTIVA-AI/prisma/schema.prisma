@@ -304,10 +304,15 @@ model AttendanceRecord {
   user                  User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   guestParticipantId    String?               @unique
   guestParticipant      GuestParticipant?     @relation(fields: [guestParticipantId], references: [id], onDelete: Cascade)
-  checkinAt             DateTime?
-  checkinMethod         String?
-  checkinExceptionReason String?
-  checkoutAt            DateTime?
+  checkinAt                  DateTime?
+  checkinMethod              String?
+  checkinExceptionCategory   String?
+  checkinExceptionReason     String?
+  checkinEvidenceImageData   String?
+  checkinEvidenceImageMime   String?
+  checkinEvidenceImageName   String?
+  checkinEvidenceImageSha256 String?
+  checkoutAt                 DateTime?
   checkoutQrValid       Boolean               @default(false)
   checkoutMethod        String?
   checkoutExceptionReason String?
@@ -384,9 +389,13 @@ model ParticipantResponse {
   attendance      AttendanceRecord @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
   userId          String
   user            User             @relation("ParticipantResponseUser", fields: [userId], references: [id])
-  response        String
-  requestReviewId String?
-  submittedAt     DateTime         @default(now())
+  response            String
+  evidenceImageData   String?
+  evidenceImageMime   String?
+  evidenceImageName   String?
+  evidenceImageSha256 String?
+  requestReviewId     String?
+  submittedAt         DateTime         @default(now())
 
   @@index([attendanceId, submittedAt])
   @@index([userId, submittedAt])
