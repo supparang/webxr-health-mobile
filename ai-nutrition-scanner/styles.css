@@ -1847,11 +1847,19 @@ a:focus-visible {
   color: var(--ink-muted);
   font-size: 0.83rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  overflow-wrap: anywhere;
 }
 
 .site-footer p {
   margin: 0;
+  min-width: 0;
+}
+
+.site-footer code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Responsive Breakpoints */
