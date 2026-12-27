@@ -1,4 +1,16 @@
+export const DOH_FCD_2018_SOURCE = Object.freeze({
+  id: 'DOH_THAI_FCD_2018',
+  titleTh: 'ตารางแสดงคุณค่าทางโภชนาการของอาหารไทย (พ.ศ. 2561)',
+  titleEn: 'Food Composition Table of Thai Foods (September 2018)',
+  organizationTh: 'สำนักโภชนาการ กรมอนามัย กระทรวงสาธารณสุข',
+  organizationEn:
+    'Bureau of Nutrition, Department of Health, Ministry of Public Health (Thailand)',
+  publishedDate: '2018-09',
+  url: 'https://nutrition2.anamai.moph.go.th/web-upload/6x22caac0452648c8dd1f534819ba2f16c/m_document/31954/13693/file_download/b90ee9b0ea143f5620753a29905d62e0.pdf',
+});
+
 export const PROVENANCE = Object.freeze({
+  DOH_THAI_FCD_2018: 'DOH_THAI_FCD_2018',
   ILLUSTRATIVE_DEMO: 'ILLUSTRATIVE_FIXTURE_NOT_VALIDATED',
   AI_CLASSIFICATION_ONLY: 'AI_CLASSIFICATION_ONLY_NO_UNVERIFIED_NUTRIENTS',
   USER_GDA_LABEL: 'USER_ENTERED_GDA_LABEL',
@@ -84,9 +96,16 @@ export const DISH_CATEGORIES = Object.freeze([
 ]);
 
 /**
- * Illustrative Thai food fixtures for software demo & educational prototyping.
- * Values are NOT validated clinical/Thai FCD records and must always carry
- * PROVENANCE.ILLUSTRATIVE_DEMO when displayed or exported.
+ * 20 Thai dishes for NutriLens TH:
+ * - 15 dishes are mapped directly (or as audited 2-item composites) to official
+ *   Food IDs from "Food Composition Table of Thai Foods" (Bureau of Nutrition,
+ *   Department of Health, Ministry of Public Health, September 2018 / พ.ศ. 2561).
+ *   Nutrients marked '-' (not analyzed) in the DOH 2018 table are stored honestly
+ *   as `null` rather than fabricated.
+ * - 1 dish (`drinking_water`) is a zero-calorie drinking water reference.
+ * - 4 dishes (`tom_yum_kung`, `pla_nueng_manao`, `jok_moo_sai_khai`, `gai_yang`)
+ *   are not present as finished dishes in the DOH 2018 PDF and remain explicitly
+ *   labeled PROVENANCE.ILLUSTRATIVE_DEMO (never emitted as verified AI nutrients).
  */
 export const THAI_FOOD_CATALOG = Object.freeze([
   {
@@ -96,19 +115,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'single_dish',
     categoryTh: 'อาหารจานเดียว',
     servingLabel: '1 จาน',
-    servingGrams: 380,
+    servingGrams: 355,
     sampleImage: './assets/pad-krapow-gai.jpg',
     keywords: ['krapow', 'kaprao', 'basil', 'กะเพรา', 'กระเพรา', 'ไข่ดาว'],
     foodGroups: [1, 2, 3, 5],
     allergens: ['egg', 'soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11063', '14011']),
+      pages: Object.freeze([93, 118]),
+      basisTh:
+        'คำนวณจาก 11063 ข้าวราดผัดกะเพราไก่ 300 ก. (หน้า 93: 174 kcal/100 ก.) + 14011 ไข่ดาว 55 ก. (หน้า 118: 266 kcal/100 ก.); น้ำตาลและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 590,
-      proteinG: 28,
-      carbsG: 66,
-      fatG: 23,
-      sodiumMg: 1180,
-      sugarG: 6,
-      fiberG: 2.8,
+      kcal: 668,
+      proteinG: 33.9,
+      carbsG: 67.9,
+      fatG: 29.0,
+      sodiumMg: 2088,
+      sugarG: null,
+      fiberG: null,
     }),
     healthTipsTh: [
       'อุดมด้วยโปรตีนจากอกไก่และไข่ แต่ซอสผัดและน้ำมันทอดไข่มักเพิ่มโซเดียมและไขมัน',
@@ -123,19 +150,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'soup_salad',
     categoryTh: 'ยำ / สลัดไทย',
     servingLabel: '1 จาน',
-    servingGrams: 220,
+    servingGrams: 200,
     sampleImage: './assets/som-tum-thai.jpg',
     keywords: ['somtum', 'som_tum', 'som-tum', 'papaya', 'ส้มตำ', 'ตำไทย'],
     foodGroups: [1, 3, 4, 5],
     allergens: ['peanut', 'shellfish'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11090']),
+      pages: Object.freeze([95]),
+      basisTh:
+        'คำนวณจาก 11090 ส้มตำ ปู-กุ้ง 200 ก. (หน้า 95: 85 kcal/100 ก.); โซเดียมและน้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 165,
-      proteinG: 6,
-      carbsG: 25,
-      fatG: 5,
-      sodiumMg: 920,
-      sugarG: 14,
-      fiberG: 4.5,
+      kcal: 170,
+      proteinG: 7.4,
+      carbsG: 25.6,
+      fatG: 4.2,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 3.2,
     }),
     healthTipsTh: [
       'พลังงานต่ำและได้ใยอาหารจากมะละกอดิบ ถั่วฝักยาว และมะเขือเทศ',
@@ -155,6 +190,14 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['tomyum', 'tom_yum', 'tom-yum', 'shrimp', 'ต้มยำ', 'กุ้ง'],
     foodGroups: [1, 3],
     allergens: ['shellfish'],
+    reference: Object.freeze({
+      source: PROVENANCE.ILLUSTRATIVE_DEMO,
+      isVerifiedReference: false,
+      dohFoodIds: Object.freeze([]),
+      pages: Object.freeze([]),
+      basisTh:
+        'ไม่พบเมนูปรุงสำเร็จนี้ในตารางกรมอนามัย พ.ศ. 2561 — ใช้ค่าประมาณสาธิตเฉพาะโหมด Demo เท่านั้น',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 135,
       proteinG: 17,
@@ -177,19 +220,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'single_dish',
     categoryTh: 'อาหารจานเดียว',
     servingLabel: '1 จาน',
-    servingGrams: 360,
+    servingGrams: 300,
     sampleImage: null,
     keywords: ['khaomangai', 'khao_man_gai', 'chicken_rice', 'ข้าวมันไก่'],
     foodGroups: [1, 2, 3, 5],
     allergens: ['soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11045']),
+      pages: Object.freeze([92]),
+      basisTh:
+        'คำนวณจาก 11045 ข้าวมันไก่ 300 ก. (หน้า 92: 219 kcal, โซเดียม 483 มก./100 ก.); น้ำตาลและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 615,
-      proteinG: 26,
-      carbsG: 68,
-      fatG: 25,
-      sodiumMg: 1120,
-      sugarG: 5,
-      fiberG: 1.8,
+      kcal: 657,
+      proteinG: 16.1,
+      carbsG: 84.0,
+      fatG: 28.5,
+      sodiumMg: 1449,
+      sugarG: null,
+      fiberG: null,
     }),
     healthTipsTh: [
       'ไขมันส่วนใหญ่มาจากข้าวที่หุงด้วยมันไก่และหนังไก่ รวมถึงโซเดียมในน้ำจิ้มเต้าเจี้ยว',
@@ -204,19 +255,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'noodle',
     categoryTh: 'เมนูเส้น',
     servingLabel: '1 จาน',
-    servingGrams: 340,
+    servingGrams: 250,
     sampleImage: null,
     keywords: ['padthai', 'pad_thai', 'ผัดไทย'],
     foodGroups: [1, 2, 3, 5],
     allergens: ['peanut', 'shellfish', 'egg', 'soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11007']),
+      pages: Object.freeze([88]),
+      basisTh:
+        'คำนวณจาก 11007 ก๋วยเตี๋ยวผัดไทย ใส่ไข่ 250 ก. (หน้า 88: 239 kcal/100 ก.); โซเดียมและน้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 545,
-      proteinG: 20,
-      carbsG: 72,
-      fatG: 19,
-      sodiumMg: 1050,
-      sugarG: 16,
-      fiberG: 3.1,
+      kcal: 598,
+      proteinG: 19.3,
+      carbsG: 60.8,
+      fatG: 30.8,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 1.5,
     }),
     healthTipsTh: [
       'ให้พลังงานจากเส้นจันท์และน้ำตาลปี๊บในซอสมะขามค่อนข้างสูง',
@@ -230,20 +289,28 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     nameEn: 'Thai Green Curry with Chicken & Rice',
     categoryGroup: 'soup_salad',
     categoryTh: 'ต้ม / แกง',
-    servingLabel: '1 ชุด',
-    servingGrams: 400,
+    servingLabel: '1 จาน',
+    servingGrams: 350,
     sampleImage: null,
     keywords: ['greencurry', 'green_curry', 'kaeng', 'เขียวหวาน', 'แกงเขียวหวาน'],
     foodGroups: [1, 2, 3, 5],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11047']),
+      pages: Object.freeze([92]),
+      basisTh:
+        'คำนวณจาก 11047 ข้าวราดแกงเขียวหวานไก่ 350 ก. (หน้า 92: 133 kcal, โซเดียม 170 มก./100 ก.); น้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 560,
-      proteinG: 24,
-      carbsG: 62,
-      fatG: 24,
-      sodiumMg: 1140,
-      sugarG: 9,
-      fiberG: 3.6,
+      kcal: 466,
+      proteinG: 18.3,
+      carbsG: 67.4,
+      fatG: 13.7,
+      sodiumMg: 595,
+      sugarG: null,
+      fiberG: 1.4,
     }),
     healthTipsTh: [
       'น้ำกะทิให้ไขมันอิ่มตัวค่อนข้างสูง แต่ได้ใยอาหารจากมะเขือเปราะและใบโหระพา',
@@ -258,19 +325,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'single_dish',
     categoryTh: 'อาหารจานเดียว',
     servingLabel: '1 จาน',
-    servingGrams: 300,
+    servingGrams: 250,
     sampleImage: null,
     keywords: ['omelette', 'khai_jiao', 'ไข่เจียว'],
     foodGroups: [1, 2, 5],
     allergens: ['egg'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11057']),
+      pages: Object.freeze([93]),
+      basisTh:
+        'คำนวณจาก 11057 ข้าวราดไข่เจียวสมุนไพร 250 ก. (หน้า 93: 210 kcal, โซเดียม 96 มก./100 ก.); น้ำตาลและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 470,
-      proteinG: 14,
-      carbsG: 54,
-      fatG: 22,
-      sodiumMg: 640,
-      sugarG: 2,
-      fiberG: 1.0,
+      kcal: 525,
+      proteinG: 12.7,
+      carbsG: 61.6,
+      fatG: 25.3,
+      sodiumMg: 240,
+      sugarG: null,
+      fiberG: null,
     }),
     healthTipsTh: [
       'ไข่เจียวที่ทอดน้ำมันท่วมจะดูดซับน้ำมันมาก ทำให้สัดส่วนไขมันสูงและขาดผัก',
@@ -285,19 +360,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'noodle',
     categoryTh: 'เมนูเส้น',
     servingLabel: '1 ชาม',
-    servingGrams: 420,
+    servingGrams: 400,
     sampleImage: null,
     keywords: ['noodle', 'kuay_tiao', 'ก๋วยเตี๋ยว', 'เส้นเล็ก', 'น้ำใส'],
     foodGroups: [1, 2, 3, 5],
     allergens: ['soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11018']),
+      pages: Object.freeze([89]),
+      basisTh:
+        'คำนวณจาก 11018 ก๋วยเตี๋ยวเส้นเล็ก หมูเลียง น้ำ 400 ก. (หน้า 89: 79 kcal, โซเดียม 349 มก./100 ก.); น้ำตาลและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 365,
-      proteinG: 18,
-      carbsG: 52,
-      fatG: 9,
-      sodiumMg: 1480,
-      sugarG: 5,
-      fiberG: 2.5,
+      kcal: 316,
+      proteinG: 14.8,
+      carbsG: 48.6,
+      fatG: 7.0,
+      sodiumMg: 1396,
+      sugarG: null,
+      fiberG: null,
     }),
     healthTipsTh: [
       'พลังงานและไขมันค่อนข้างสมดุล เหมาะเป็นมื้อเบาๆ ที่ไม่หนักท้อง',
@@ -312,19 +395,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'noodle',
     categoryTh: 'เมนูเส้น',
     servingLabel: '1 จาน',
-    servingGrams: 360,
+    servingGrams: 300,
     sampleImage: null,
     keywords: ['padseeew', 'pad_see_ew', 'ผัดซีอิ๊ว', 'เส้นใหญ่'],
     foodGroups: [1, 2, 3, 5],
     allergens: ['egg', 'soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11026']),
+      pages: Object.freeze([90]),
+      basisTh:
+        'คำนวณจาก 11026 ก๋วยเตี๋ยวเส้นใหญ่ ผัดซีอิ๊ว 300 ก. (หน้า 90: 198 kcal, โซเดียม 497 มก./100 ก.); น้ำตาลและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 580,
-      proteinG: 21,
-      carbsG: 68,
-      fatG: 24,
-      sodiumMg: 1260,
-      sugarG: 10,
-      fiberG: 3.2,
+      kcal: 594,
+      proteinG: 15.0,
+      carbsG: 76.8,
+      fatG: 25.2,
+      sodiumMg: 1491,
+      sugarG: null,
+      fiberG: null,
     }),
     healthTipsTh: [
       'ได้ผักคะน้าและโปรตีนจากหมูและไข่ แต่น้ำมันผัดเส้นใหญ่และซีอิ๊วเพิ่มไขมันและโซเดียมสูง',
@@ -344,6 +435,14 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['steamed_fish', 'pla_nueng', 'ปลานึ่ง', 'มะนาว'],
     foodGroups: [1, 3],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.ILLUSTRATIVE_DEMO,
+      isVerifiedReference: false,
+      dohFoodIds: Object.freeze([]),
+      pages: Object.freeze([]),
+      basisTh:
+        'ไม่พบเมนูปรุงสำเร็จนี้ในตารางกรมอนามัย พ.ศ. 2561 — ใช้ค่าประมาณสาธิตเฉพาะโหมด Demo เท่านั้น',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 230,
       proteinG: 32,
@@ -371,6 +470,14 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['jok', 'congee', 'porridge', 'โจ๊ก'],
     foodGroups: [1, 2, 3],
     allergens: ['egg', 'soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.ILLUSTRATIVE_DEMO,
+      isVerifiedReference: false,
+      dohFoodIds: Object.freeze([]),
+      pages: Object.freeze([]),
+      basisTh:
+        'ไม่พบเมนูปรุงสำเร็จนี้ในตารางกรมอนามัย พ.ศ. 2561 — ใช้ค่าประมาณสาธิตเฉพาะโหมด Demo เท่านั้น',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 290,
       proteinG: 16,
@@ -393,19 +500,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'soup_salad',
     categoryTh: 'ยำ / สลัดไทย',
     servingLabel: '1 จาน',
-    servingGrams: 180,
+    servingGrams: 150,
     sampleImage: null,
     keywords: ['larb', 'laab', 'ลาบ', 'ลาบหมู'],
     foodGroups: [1, 3],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['11184']),
+      pages: Object.freeze([103]),
+      basisTh:
+        'คำนวณจาก 11184 ลาบคั่ว หมู 150 ก. (หน้า 103: 175 kcal, โซเดียม 599 มก., ใยอาหาร 3.2 ก./100 ก.); น้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 245,
-      proteinG: 23,
-      carbsG: 11,
-      fatG: 12,
-      sodiumMg: 980,
-      sugarG: 3,
-      fiberG: 2.4,
+      kcal: 263,
+      proteinG: 19.5,
+      carbsG: 2.8,
+      fatG: 18.2,
+      sodiumMg: 899,
+      sugarG: null,
+      fiberG: 4.8,
     }),
     healthTipsTh: [
       'โปรตีนสูงและได้สมุนไพรสดอย่างหอมแดง สะระแหน่ ต้นหอม และผักชีฝรั่ง',
@@ -425,6 +540,14 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['gai_yang', 'grilled_chicken', 'ไก่ย่าง'],
     foodGroups: [1, 5],
     allergens: ['soy_gluten'],
+    reference: Object.freeze({
+      source: PROVENANCE.ILLUSTRATIVE_DEMO,
+      isVerifiedReference: false,
+      dohFoodIds: Object.freeze([]),
+      pages: Object.freeze([]),
+      basisTh:
+        'ไม่พบเมนูปรุงสำเร็จนี้ในตารางกรมอนามัย พ.ศ. 2561 — ใช้ค่าประมาณสาธิตเฉพาะโหมด Demo เท่านั้น',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 255,
       proteinG: 29,
@@ -447,19 +570,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'side_healthy',
     categoryTh: 'เครื่องเคียง',
     servingLabel: '1 กระติ๊บเล็ก',
-    servingGrams: 120,
+    servingGrams: 100,
     sampleImage: null,
     keywords: ['sticky_rice', 'khao_niao', 'ข้าวเหนียว'],
     foodGroups: [2],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['01039']),
+      pages: Object.freeze([10]),
+      basisTh:
+        'คำนวณจาก 01039 ข้าวเหนียว นึ่ง 100 ก. (หน้า 10: 230 kcal, คาร์บ 51.8 ก./100 ก.); โซเดียมและน้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 210,
-      proteinG: 4,
-      carbsG: 46,
-      fatG: 0.4,
-      sodiumMg: 10,
-      sugarG: 0.5,
-      fiberG: 1.2,
+      kcal: 230,
+      proteinG: 4.1,
+      carbsG: 51.8,
+      fatG: 0.6,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 0.5,
     }),
     healthTipsTh: [
       'ให้พลังงานและคาร์โบไฮเดรตเข้มข้นกว่าข้าวสวยในปริมาตรเท่ากัน เพราะเม็ดข้าวแน่นกว่า',
@@ -474,19 +605,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'side_healthy',
     categoryTh: 'เครื่องเคียง',
     servingLabel: '1 ถ้วย (2 ทัพพี)',
-    servingGrams: 160,
+    servingGrams: 150,
     sampleImage: null,
     keywords: ['rice', 'jasmine_rice', 'ข้าวสวย', 'ข้าวเปล่า'],
     foodGroups: [2],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['01017']),
+      pages: Object.freeze([9]),
+      basisTh:
+        'คำนวณจาก 01017 ข้าวเจ้า นึ่ง 150 ก. (หน้า 9: 141 kcal, คาร์บ 31.2 ก./100 ก.); โซเดียมและน้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 205,
+      kcal: 212,
       proteinG: 4.2,
-      carbsG: 45,
-      fatG: 0.5,
-      sodiumMg: 5,
-      sugarG: 0.2,
-      fiberG: 0.8,
+      carbsG: 46.8,
+      fatG: 0.8,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 0.2,
     }),
     healthTipsTh: [
       'เป็นแหล่งคาร์โบไฮเดรตหลักของมื้ออาหาร ปราศจากโซเดียมและไขมัน',
@@ -506,13 +645,21 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['egg', 'boiled_egg', 'ไข่ต้ม'],
     foodGroups: [1, 5],
     allergens: ['egg'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['08003']),
+      pages: Object.freeze([74]),
+      basisTh:
+        'คำนวณจาก 08003 ไข่ไก่ ทั้งฟอง 55 ก. (หน้า 74: 143 kcal, โปรตีน 12.77 ก., โซเดียม 165 มก./100 ก.); น้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 75,
-      proteinG: 6.5,
+      kcal: 79,
+      proteinG: 7.0,
       carbsG: 0.6,
-      fatG: 5,
-      sodiumMg: 65,
-      sugarG: 0.4,
+      fatG: 5.3,
+      sodiumMg: 91,
+      sugarG: null,
       fiberG: 0,
     }),
     healthTipsTh: [
@@ -528,19 +675,27 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     categoryGroup: 'dessert_drink',
     categoryTh: 'ผลไม้ / ของว่าง',
     servingLabel: '1 ลูกกลาง',
-    servingGrams: 110,
+    servingGrams: 100,
     sampleImage: null,
     keywords: ['banana', 'กล้วย', 'กล้วยหอม', 'กล้วยน้ำว้า'],
     foodGroups: [4],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['05021']),
+      pages: Object.freeze([45]),
+      basisTh:
+        'คำนวณจาก 05021 กล้วยหอม สุก 100 ก. (หน้า 45: 128 kcal, ใยอาหาร 1.9 ก./100 ก.); โซเดียมและน้ำตาลไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 105,
-      proteinG: 1.3,
-      carbsG: 26,
-      fatG: 0.3,
-      sodiumMg: 2,
-      sugarG: 13,
-      fiberG: 3.0,
+      kcal: 128,
+      proteinG: 0.9,
+      carbsG: 29.8,
+      fatG: 0.2,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 1.9,
     }),
     healthTipsTh: [
       'อุดมด้วยโพแทสเซียมและใยอาหาร เหมาะเป็นของว่างก่อนออกกำลังกายหรือแทนขนมหวาน',
@@ -560,14 +715,22 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['mango', 'ข้าวเหนียวมะม่วง', 'มะม่วง'],
     foodGroups: [2, 4, 5],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['12021', '05093']),
+      pages: Object.freeze([110, 50]),
+      basisTh:
+        'คำนวณจาก 12021 ข้าวเหนียวมูล 120 ก. (หน้า 110: 281 kcal/100 ก.) + 05093 มะม่วงน้ำดอกไม้สุก 120 ก. (หน้า 50: 77 kcal/100 ก.); ข้าวเหนียวมูลไม่ได้วิเคราะห์โซเดียมและน้ำตาลในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 430,
-      proteinG: 5.5,
-      carbsG: 76,
-      fatG: 12,
-      sodiumMg: 260,
-      sugarG: 34,
-      fiberG: 3.4,
+      proteinG: 4.4,
+      carbsG: 83.9,
+      fatG: 7.8,
+      sodiumMg: null,
+      sugarG: null,
+      fiberG: 3.0,
     }),
     healthTipsTh: [
       'มะม่วงสุกมีวิตามินเอและซีสูง แต่ข้าวเหนียวมูนและกะทิราดมีน้ำตาลและคาร์โบไฮเดรตสูงมาก',
@@ -581,20 +744,28 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     nameEn: 'Thai Iced Tea (Regular Sweetness)',
     categoryGroup: 'dessert_drink',
     categoryTh: 'เครื่องดื่ม',
-    servingLabel: '1 แก้ว (16 ออนซ์)',
-    servingGrams: 350,
+    servingLabel: '1 แก้ว (20 ออนซ์)',
+    servingGrams: 590,
     sampleImage: null,
     keywords: ['cha_thai', 'thai_tea', 'ชาไทย', 'ชาเย็น'],
     foodGroups: [2, 5],
     allergens: ['dairy'],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze(['14058']),
+      pages: Object.freeze([121]),
+      basisTh:
+        'ค่าตรงจาก 14058 ชาเย็นนมสด 1 แก้ว 20 ออนซ์ (หน้า 121: 295 kcal, น้ำตาล 36.58 ก./แก้ว); โซเดียมและใยอาหารไม่ได้วิเคราะห์ในตาราง',
+    }),
     illustrativeNutrients: Object.freeze({
-      kcal: 280,
+      kcal: 295,
       proteinG: 3.5,
-      carbsG: 44,
-      fatG: 9.5,
-      sodiumMg: 140,
-      sugarG: 36,
-      fiberG: 0,
+      carbsG: 45.2,
+      fatG: 11.2,
+      sodiumMg: null,
+      sugarG: 36.6,
+      fiberG: null,
     }),
     healthTipsTh: [
       'น้ำตาลจากนมข้นหวานและน้ำเชื่อมใน 1 แก้วสูงกว่าเกณฑ์แนะนำต่อวัน (ไม่เกิน 24 กรัม/วัน)',
@@ -614,12 +785,19 @@ export const THAI_FOOD_CATALOG = Object.freeze([
     keywords: ['water', 'น้ำเปล่า', 'น้ำดื่ม', 'ชาจืด'],
     foodGroups: [],
     allergens: [],
+    reference: Object.freeze({
+      source: PROVENANCE.DOH_THAI_FCD_2018,
+      isVerifiedReference: true,
+      dohFoodIds: Object.freeze([]),
+      pages: Object.freeze([]),
+      basisTh: 'น้ำดื่มมาตรฐาน (0 kcal / น้ำตาล 0 ก. / ไขมัน 0 ก.)',
+    }),
     illustrativeNutrients: Object.freeze({
       kcal: 0,
       proteinG: 0,
       carbsG: 0,
       fatG: 0,
-      sodiumMg: 5,
+      sodiumMg: 0,
       sugarG: 0,
       fiberG: 0,
     }),
@@ -761,8 +939,12 @@ export function clampPortionMultiplier(value) {
   return Math.round(Math.min(4, Math.max(0.25, num)) * 100) / 100;
 }
 
+export function isDishReferenceVerified(dish) {
+  return Boolean(dish?.reference?.isVerifiedReference);
+}
+
 export function evaluateNutrientLevel(metric, value, goalProfile = null) {
-  if (!Number.isFinite(value)) return 'low';
+  if (value === null || value === undefined || !Number.isFinite(value)) return 'unknown';
   const sodiumDaily = goalProfile?.sodiumMg || DAILY_REFERENCE_TH.sodiumMg;
   const sugarDaily = goalProfile?.sugarG || DAILY_REFERENCE_TH.sugarG;
 
@@ -793,9 +975,18 @@ export function scaleNutrition(dish, multiplier = 1, goalProfile = null) {
   const proteinG = Math.round(base.proteinG * factor * 10) / 10;
   const carbsG = Math.round(base.carbsG * factor * 10) / 10;
   const fatG = Math.round(base.fatG * factor * 10) / 10;
-  const sodiumMg = Math.round(base.sodiumMg * factor);
-  const sugarG = Math.round(base.sugarG * factor * 10) / 10;
-  const fiberG = Math.round(base.fiberG * factor * 10) / 10;
+  const sodiumMg =
+    base.sodiumMg === null || base.sodiumMg === undefined
+      ? null
+      : Math.round(base.sodiumMg * factor);
+  const sugarG =
+    base.sugarG === null || base.sugarG === undefined
+      ? null
+      : Math.round(base.sugarG * factor * 10) / 10;
+  const fiberG =
+    base.fiberG === null || base.fiberG === undefined
+      ? null
+      : Math.round(base.fiberG * factor * 10) / 10;
   const estimatedGrams = Math.round(dish.servingGrams * factor);
 
   const macroCalories = proteinG * 4 + carbsG * 4 + fatG * 9;
@@ -809,6 +1000,8 @@ export function scaleNutrition(dish, multiplier = 1, goalProfile = null) {
           fatPct: Math.max(0, 100 - proteinPct - carbsPct),
         }
       : { proteinPct: 0, carbsPct: 0, fatPct: 0 };
+
+  const ref = dish.reference || {};
 
   return {
     multiplier: factor,
@@ -826,15 +1019,20 @@ export function scaleNutrition(dish, multiplier = 1, goalProfile = null) {
       sugar: evaluateNutrientLevel('sugarG', sugarG, goalProfile),
       fat: evaluateNutrientLevel('fatG', fatG, goalProfile),
     },
-    provenance: PROVENANCE.ILLUSTRATIVE_DEMO,
+    provenance: ref.source || PROVENANCE.ILLUSTRATIVE_DEMO,
+    dohFoodIds: Array.isArray(ref.dohFoodIds) ? [...ref.dohFoodIds] : [],
+    referenceBasisTh: ref.basisTh || '',
   };
 }
 
 /**
  * Aggregates a multi-dish meal tray (e.g., Som Tum + Sticky Rice + Grilled Chicken).
+ * When `options.verifiedOnly` is true (AI Vision mode), returns null if ANY item
+ * lacks verified DOH 2018 reference mapping so mock fixtures are never emitted.
  */
-export function scaleComboNutrition(items = [], goalProfile = null) {
+export function scaleComboNutrition(items = [], goalProfile = null, options = {}) {
   if (!Array.isArray(items) || items.length === 0) return null;
+  const verifiedOnly = Boolean(options?.verifiedOnly);
 
   let totalKcal = 0;
   let totalProtein = 0;
@@ -843,28 +1041,72 @@ export function scaleComboNutrition(items = [], goalProfile = null) {
   let totalSodium = 0;
   let totalSugar = 0;
   let totalFiber = 0;
+  let sodiumKnownCount = 0;
+  let sodiumMissingCount = 0;
+  let sugarKnownCount = 0;
+  let sugarMissingCount = 0;
+  let fiberKnownCount = 0;
+  let fiberMissingCount = 0;
   let totalGrams = 0;
   let validDishCount = 0;
+  let allVerified = true;
 
   const foodGroupsSet = new Set();
   const matchedAllergensSet = new Set();
+  const dohFoodIdsSet = new Set();
+  const referenceNotes = [];
+  const unverifiedDishNames = [];
   const userAllergens = new Set(goalProfile?.allergens || []);
   const tips = [];
   const swaps = [];
 
   for (const item of items) {
     const dish = getDishById(item.foodId);
-    if (!dish) continue;
+    if (!dish) {
+      if (verifiedOnly) return null;
+      allVerified = false;
+      continue;
+    }
+    if (!isDishReferenceVerified(dish)) {
+      if (verifiedOnly) return null;
+      allVerified = false;
+      unverifiedDishNames.push(dish.nameTh);
+    }
+
     validDishCount += 1;
     const scaled = scaleNutrition(dish, item.portionMultiplier, goalProfile);
     totalKcal += scaled.kcal;
     totalProtein += scaled.proteinG;
     totalCarbs += scaled.carbsG;
     totalFat += scaled.fatG;
-    totalSodium += scaled.sodiumMg;
-    totalSugar += scaled.sugarG;
-    totalFiber += scaled.fiberG;
+
+    if (scaled.sodiumMg === null) {
+      sodiumMissingCount += 1;
+    } else {
+      totalSodium += scaled.sodiumMg;
+      sodiumKnownCount += 1;
+    }
+
+    if (scaled.sugarG === null) {
+      sugarMissingCount += 1;
+    } else {
+      totalSugar += scaled.sugarG;
+      sugarKnownCount += 1;
+    }
+
+    if (scaled.fiberG === null) {
+      fiberMissingCount += 1;
+    } else {
+      totalFiber += scaled.fiberG;
+      fiberKnownCount += 1;
+    }
+
     totalGrams += scaled.estimatedGrams;
+
+    for (const fid of scaled.dohFoodIds || []) dohFoodIdsSet.add(fid);
+    if (scaled.referenceBasisTh) {
+      referenceNotes.push(`${dish.nameTh}: ${scaled.referenceBasisTh}`);
+    }
 
     for (const g of dish.foodGroups) foodGroupsSet.add(g);
     for (const a of dish.allergens || []) {
@@ -883,8 +1125,15 @@ export function scaleComboNutrition(items = [], goalProfile = null) {
   totalProtein = Math.round(totalProtein * 10) / 10;
   totalCarbs = Math.round(totalCarbs * 10) / 10;
   totalFat = Math.round(totalFat * 10) / 10;
-  totalSugar = Math.round(totalSugar * 10) / 10;
-  totalFiber = Math.round(totalFiber * 10) / 10;
+
+  const finalSodium = sodiumKnownCount > 0 ? Math.round(totalSodium) : null;
+  const finalSugar = sugarKnownCount > 0 ? Math.round(totalSugar * 10) / 10 : null;
+  const finalFiber = fiberKnownCount > 0 ? Math.round(totalFiber * 10) / 10 : null;
+
+  const incompleteFields = [];
+  if (sodiumKnownCount > 0 && sodiumMissingCount > 0) incompleteFields.push('sodiumMg');
+  if (sugarKnownCount > 0 && sugarMissingCount > 0) incompleteFields.push('sugarG');
+  if (fiberKnownCount > 0 && fiberMissingCount > 0) incompleteFields.push('fiberG');
 
   const macroCalories = totalProtein * 4 + totalCarbs * 4 + totalFat * 9;
   const proteinPct = macroCalories > 0 ? Math.round(((totalProtein * 4) / macroCalories) * 100) : 0;
@@ -900,20 +1149,24 @@ export function scaleComboNutrition(items = [], goalProfile = null) {
     proteinG: totalProtein,
     carbsG: totalCarbs,
     fatG: totalFat,
-    sodiumMg: totalSodium,
-    sugarG: totalSugar,
-    fiberG: totalFiber,
+    sodiumMg: finalSodium,
+    sugarG: finalSugar,
+    fiberG: finalFiber,
+    incompleteFields,
     macroShares,
     levels: {
-      sodium: evaluateNutrientLevel('sodiumMg', totalSodium, goalProfile),
-      sugar: evaluateNutrientLevel('sugarG', totalSugar, goalProfile),
+      sodium: evaluateNutrientLevel('sodiumMg', finalSodium, goalProfile),
+      sugar: evaluateNutrientLevel('sugarG', finalSugar, goalProfile),
       fat: evaluateNutrientLevel('fatG', totalFat, goalProfile),
     },
     foodGroups: Array.from(foodGroupsSet).sort((a, b) => a - b),
     matchedAllergens: Array.from(matchedAllergensSet),
     tips,
     swaps,
-    provenance: PROVENANCE.ILLUSTRATIVE_DEMO,
+    provenance: allVerified ? PROVENANCE.DOH_THAI_FCD_2018 : PROVENANCE.ILLUSTRATIVE_DEMO,
+    dohFoodIds: Array.from(dohFoodIdsSet),
+    referenceNotes,
+    unverifiedDishNames,
   };
 }
 
@@ -1005,7 +1258,7 @@ export function demoClassifyImage({ filename = '', presetId = null } = {}) {
         suggestedPortionMultiplier: 1,
         reasonTh: `โหมดทดลองตรวจพบภาพตัวอย่าง "${presetDish.nameTh}" (กรุณาตรวจสอบและปรับปริมาณ หรือเพิ่มเมนูร่วมในจานได้)`,
         visibleComponentsTh: DEMO_VISIBLE_COMPONENTS[presetDish.id] || [],
-        provenance: PROVENANCE.ILLUSTRATIVE_DEMO,
+        provenance: presetDish.reference?.source || PROVENANCE.ILLUSTRATIVE_DEMO,
       };
     }
   }
@@ -1020,7 +1273,7 @@ export function demoClassifyImage({ filename = '', presetId = null } = {}) {
         suggestedPortionMultiplier: 1,
         reasonTh: `โหมดทดลองจับคู่จากชื่อไฟล์ได้ใกล้เคียง "${dish.nameTh}" — กรุณาตรวจสอบเมนูจริงด้วยตนเอง`,
         visibleComponentsTh: DEMO_VISIBLE_COMPONENTS[dish.id] || [],
-        provenance: PROVENANCE.ILLUSTRATIVE_DEMO,
+        provenance: dish.reference?.source || PROVENANCE.ILLUSTRATIVE_DEMO,
       };
     }
   }
@@ -1075,6 +1328,7 @@ export function buildMealRecord({
       dateKey: getLocalDateKey(timestamp),
       mode: 'gda',
       provenance: evaluated.provenance,
+      dohFoodIds: [],
       scanOutcome: 'gda_label',
       confidence: null,
       foodId: evaluated.barcode ? `barcode_${evaluated.barcode}` : 'gda_custom',
@@ -1134,15 +1388,24 @@ export function buildMealRecord({
     0
   );
 
-  // SAFETY INVARIANT:
-  // AI mode MUST NEVER attach, display, or export unverified illustrative nutrient fixtures.
+  // SCIENTIFIC SAFETY INVARIANT:
+  // - AI mode ONLY attaches nutrients when EVERY item in the tray is mapped to a
+  //   verified DOH Thai FCD 2018 reference (or standard 0-kcal water).
+  // - Unmapped dishes (4 illustrative-only dishes) and Open-Vocabulary dishes outside
+  //   the DOH 2018 table NEVER receive fabricated or mock nutrient figures.
   const comboNutrients =
-    normalizedMode === 'demo' ? scaleComboNutrition(normalizedItems) : null;
+    normalizedMode === 'ai'
+      ? scaleComboNutrition(normalizedItems, null, { verifiedOnly: true })
+      : scaleComboNutrition(normalizedItems);
 
   const provenance =
     normalizedMode === 'ai'
-      ? PROVENANCE.AI_CLASSIFICATION_ONLY
-      : PROVENANCE.ILLUSTRATIVE_DEMO;
+      ? comboNutrients
+        ? PROVENANCE.DOH_THAI_FCD_2018
+        : PROVENANCE.AI_CLASSIFICATION_ONLY
+      : comboNutrients?.provenance || PROVENANCE.ILLUSTRATIVE_DEMO;
+
+  const dohFoodIds = comboNutrients?.dohFoodIds || [];
 
   return {
     id: id || `meal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1150,11 +1413,15 @@ export function buildMealRecord({
     dateKey: getLocalDateKey(timestamp),
     mode: normalizedMode,
     provenance,
+    dohFoodIds,
     scanOutcome,
     confidence: safeConfidence,
     foodId: normalizedItems.length === 1 ? primary.foodId : 'combo_meal',
     foodNameTh: combinedName,
-    servingLabel: normalizedItems.length === 1 ? getDishById(primary.foodId)?.servingLabel || '1 ที่' : `${normalizedItems.length} รายการ`,
+    servingLabel:
+      normalizedItems.length === 1
+        ? getDishById(primary.foodId)?.servingLabel || '1 ที่'
+        : `${normalizedItems.length} รายการ`,
     portionMultiplier: normalizedItems.length === 1 ? primary.portionMultiplier : 1,
     estimatedGrams: totalGrams > 0 ? totalGrams : null,
     items: normalizedItems,
@@ -1182,18 +1449,41 @@ export function updateMealRecord(existing, updates = {}) {
 
   // Enforce AI mode invariant on edits too
   if (existing.mode === 'ai') {
-    const updatedItems = Array.isArray(existing.items) && existing.items.length === 1
-      ? [{ ...existing.items[0], foodNameTh: nextName, portionMultiplier: nextPortion }]
-      : existing.items || [];
+    const updatedItems =
+      Array.isArray(existing.items) && existing.items.length === 1
+        ? [{ ...existing.items[0], foodNameTh: nextName, portionMultiplier: nextPortion }]
+        : existing.items || [];
+
+    const verifiedCombo =
+      existing.provenance === PROVENANCE.DOH_THAI_FCD_2018
+        ? scaleComboNutrition(updatedItems, null, { verifiedOnly: true })
+        : null;
+
+    if (!verifiedCombo) {
+      return {
+        ...existing,
+        foodNameTh: nextName,
+        portionMultiplier: nextPortion,
+        items: updatedItems,
+        mealType: nextMealType,
+        note: nextNote,
+        nutrients: null,
+        dohFoodIds: [],
+        provenance: PROVENANCE.AI_CLASSIFICATION_ONLY,
+      };
+    }
+
     return {
       ...existing,
       foodNameTh: nextName,
       portionMultiplier: nextPortion,
+      estimatedGrams: verifiedCombo.estimatedGrams,
       items: updatedItems,
       mealType: nextMealType,
       note: nextNote,
-      nutrients: null,
-      provenance: PROVENANCE.AI_CLASSIFICATION_ONLY,
+      nutrients: verifiedCombo,
+      dohFoodIds: verifiedCombo.dohFoodIds,
+      provenance: PROVENANCE.DOH_THAI_FCD_2018,
     };
   }
 
@@ -1203,12 +1493,23 @@ export function updateMealRecord(existing, updates = {}) {
   let nextItems = existing.items || [];
 
   const prevPortion = existing.portionMultiplier || 1;
-  if (existing.mode === 'demo' && existing.items?.length === 1 && getDishById(existing.items[0].foodId)) {
+  if (
+    existing.mode === 'demo' &&
+    existing.items?.length === 1 &&
+    getDishById(existing.items[0].foodId)
+  ) {
     const dish = getDishById(existing.items[0].foodId);
     const scaled = scaleNutrition(dish, nextPortion);
     nextNutrients = scaled;
     nextGrams = scaled.estimatedGrams;
-    nextItems = [{ ...existing.items[0], foodNameTh: nextName, portionMultiplier: nextPortion, estimatedGrams: scaled.estimatedGrams }];
+    nextItems = [
+      {
+        ...existing.items[0],
+        foodNameTh: nextName,
+        portionMultiplier: nextPortion,
+        estimatedGrams: scaled.estimatedGrams,
+      },
+    ];
   } else if (existing.nutrients && prevPortion > 0 && nextPortion !== prevPortion) {
     const ratio = nextPortion / prevPortion;
     nextNutrients = {
@@ -1217,9 +1518,18 @@ export function updateMealRecord(existing, updates = {}) {
       proteinG: Math.round((existing.nutrients.proteinG || 0) * ratio * 10) / 10,
       carbsG: Math.round((existing.nutrients.carbsG || 0) * ratio * 10) / 10,
       fatG: Math.round((existing.nutrients.fatG || 0) * ratio * 10) / 10,
-      sodiumMg: Math.round((existing.nutrients.sodiumMg || 0) * ratio),
-      sugarG: Math.round((existing.nutrients.sugarG || 0) * ratio * 10) / 10,
-      fiberG: Math.round((existing.nutrients.fiberG || 0) * ratio * 10) / 10,
+      sodiumMg:
+        existing.nutrients.sodiumMg === null || existing.nutrients.sodiumMg === undefined
+          ? null
+          : Math.round(existing.nutrients.sodiumMg * ratio),
+      sugarG:
+        existing.nutrients.sugarG === null || existing.nutrients.sugarG === undefined
+          ? null
+          : Math.round(existing.nutrients.sugarG * ratio * 10) / 10,
+      fiberG:
+        existing.nutrients.fiberG === null || existing.nutrients.fiberG === undefined
+          ? null
+          : Math.round(existing.nutrients.fiberG * ratio * 10) / 10,
     };
     if (nextGrams) nextGrams = Math.round(nextGrams * ratio);
   }
@@ -1247,6 +1557,7 @@ export function summarizeDailyRecords(
     totalCount: dayRecords.length,
     demoEstimatedCount: 0,
     gdaLabelCount: 0,
+    aiVerifiedCount: 0,
     aiClassificationOnlyCount: 0,
     kcal: 0,
     proteinG: 0,
@@ -1258,11 +1569,16 @@ export function summarizeDailyRecords(
   };
 
   for (const rec of dayRecords) {
-    if (rec.mode === 'ai' || !rec.nutrients) {
+    const hasAllowedNutrients =
+      Boolean(rec.nutrients) && rec.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY;
+
+    if (!hasAllowedNutrients) {
       totals.aiClassificationOnlyCount += 1;
       continue;
     }
-    if (rec.mode === 'gda') {
+    if (rec.mode === 'ai') {
+      totals.aiVerifiedCount += 1;
+    } else if (rec.mode === 'gda') {
       totals.gdaLabelCount += 1;
     } else {
       totals.demoEstimatedCount += 1;
@@ -1337,46 +1653,52 @@ export function recordsToCsv(records = []) {
     'meal_type',
     'mode',
     'provenance',
+    'doh_food_ids',
     'scan_outcome',
     'confidence',
     'food_id',
     'food_name_th',
     'portion_multiplier',
     'estimated_grams',
-    'kcal_illustrative',
-    'protein_g_illustrative',
-    'carbs_g_illustrative',
-    'fat_g_illustrative',
-    'sodium_mg_illustrative',
-    'sugar_g_illustrative',
-    'fiber_g_illustrative',
+    'kcal',
+    'protein_g',
+    'carbs_g',
+    'fat_g',
+    'sodium_mg',
+    'sugar_g',
+    'fiber_g',
     'note',
   ];
 
   const rows = [headers.join(',')];
 
   for (const rec of records) {
-    // Enforce invariant even on externally loaded records: AI mode NEVER exports nutrient fixtures
-    const allowNutrients = rec.mode !== 'ai' && rec.nutrients;
+    // Enforce invariant even on externally loaded records:
+    // Classification-only AI records NEVER export nutrient figures.
+    // Verified DOH 2018 AI records export DOH values (leaving unanalyzed '-' fields blank).
+    const allowNutrients =
+      Boolean(rec.nutrients) && rec.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY;
+    const foodIdsCell = Array.isArray(rec.dohFoodIds) ? rec.dohFoodIds.join('|') : '';
     const cells = [
       rec.timestamp,
       rec.dateKey,
       rec.mealType,
       rec.mode,
       rec.provenance,
+      foodIdsCell,
       rec.scanOutcome,
       rec.confidence ?? '',
       rec.foodId,
       rec.foodNameTh,
       rec.portionMultiplier,
       rec.estimatedGrams ?? '',
-      allowNutrients ? rec.nutrients.kcal : '',
-      allowNutrients ? rec.nutrients.proteinG : '',
-      allowNutrients ? rec.nutrients.carbsG : '',
-      allowNutrients ? rec.nutrients.fatG : '',
-      allowNutrients ? rec.nutrients.sodiumMg : '',
-      allowNutrients ? rec.nutrients.sugarG : '',
-      allowNutrients ? rec.nutrients.fiberG : '',
+      allowNutrients && rec.nutrients.kcal !== null ? rec.nutrients.kcal : '',
+      allowNutrients && rec.nutrients.proteinG !== null ? rec.nutrients.proteinG : '',
+      allowNutrients && rec.nutrients.carbsG !== null ? rec.nutrients.carbsG : '',
+      allowNutrients && rec.nutrients.fatG !== null ? rec.nutrients.fatG : '',
+      allowNutrients && rec.nutrients.sodiumMg !== null ? rec.nutrients.sodiumMg : '',
+      allowNutrients && rec.nutrients.sugarG !== null ? rec.nutrients.sugarG : '',
+      allowNutrients && rec.nutrients.fiberG !== null ? rec.nutrients.fiberG : '',
       rec.note || '',
     ];
     rows.push(cells.map(escapeCsvCell).join(','));

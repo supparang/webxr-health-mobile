@@ -546,15 +546,17 @@
               </div>
             </div>
 
-            <!-- Demo-only illustrative nutrition breakdown -->
+            <!-- Nutrition breakdown (DOH Thai FCD 2018 verified or Demo illustrative) -->
             <div id="nutritionBlock" class="nutrition-block" hidden>
               <div class="kcal-hero">
                 <div>
                   <span id="kcalValue" class="kcal-value">0</span>
                   <span class="kcal-unit">kcal</span>
                 </div>
-                <span class="kcal-sub">รวมทั้งถาด • ค่าตัวอย่างสาธิต</span>
+                <span id="kcalSubLabel" class="kcal-sub">รวมทั้งถาด • อ้างอิงตารางกรมอนามัย พ.ศ. 2561</span>
               </div>
+
+              <div id="referenceCitationBox" class="reference-citation-box" hidden></div>
 
               <div class="macro-bar-track" aria-hidden="true">
                 <div id="barProtein" class="macro-seg-protein" style="width: 33%"></div>
@@ -591,7 +593,7 @@
                 <div class="watch-item">
                   <span class="watch-name">ใยอาหาร</span>
                   <span id="fiberVal" class="watch-val">0 ก.</span>
-                  <span class="level-pill" data-level="low">ใยอาหาร</span>
+                  <span id="fiberLevel" class="level-pill" data-level="low">ใยอาหาร</span>
                 </div>
               </div>
 
@@ -604,11 +606,11 @@
               </div>
             </div>
 
-            <!-- AI mode research-safe classification-only explanation -->
+            <!-- AI mode research-safe classification-only explanation (for unmapped / open-vocabulary dishes) -->
             <div id="aiSafetyBox" class="ai-safety-box" hidden>
-              <strong>โหมด AI Vision — บันทึกเฉพาะชื่อเมนูและปริมาณ (Classification-Only)</strong>
+              <strong>โหมด AI Vision — บันทึกเฉพาะชื่อเมนูและปริมาณ (ยังไม่พบรหัสอ้างอิง DOH 2561)</strong>
               <p>
-                เพื่อความถูกต้องทางวิชาการ โหมด AI Vision จะไม่สร้างหรือแสดงตัวเลขพลังงาน/สารอาหารจำลองจนกว่าจะเชื่อมต่อฐานข้อมูลองค์ประกอบอาหารไทย (Thai FCD) ที่ผ่านการตรวจสอบสิทธิ์และสูตรอาหารแล้ว คุณสามารถยืนยันชื่อเมนู เพิ่มเมนูร่วมในถาด ปรับปริมาณ และบันทึกหรือส่งออก CSV ได้ทันที
+                เมนูนี้ยังไม่มีรหัสอาหารปรุงสำเร็จตรงในตารางแสดงคุณค่าทางโภชนาการของอาหารไทย พ.ศ. 2561 (สำนักโภชนาการ กรมอนามัย) เพื่อความถูกต้องทางวิชาการ ระบบจึงไม่สร้างตัวเลขสารอาหารสมมติ แต่คุณสามารถยืนยันชื่อเมนู ปรับปริมาณ และบันทึก/ส่งออก CSV ได้ทันที (หากเลือกเมนูที่มีรหัส DOH 2561 ทั้งหมดในถาด ระบบจะแสดงค่าสารอาหารอ้างอิงให้อัตโนมัติ)
               </p>
             </div>
 
@@ -733,11 +735,17 @@
 
     <footer class="site-footer">
       <p>
-        <strong>ข้อจำกัดสำคัญด้านโภชนาการและการวิจัย:</strong>
-        ค่าพลังงานและสารอาหารในโหมดทดลอง (Demo) เป็นค่าตัวอย่างเพื่อการเรียนรู้และการทดสอบซอฟต์แวร์ (<code>ILLUSTRATIVE_FIXTURE_NOT_VALIDATED</code>) ส่วนรายการจากฉลาก GDA ที่ผู้ใช้กรอกเองจะระบุแหล่งที่มา <code>USER_ENTERED_GDA_LABEL</code>
+        <strong>แหล่งอ้างอิงคุณค่าทางโภชนาการหลัก:</strong>
+        15 เมนูอ้างอิงจาก
+        <a
+          href="https://nutrition2.anamai.moph.go.th/web-upload/6x22caac0452648c8dd1f534819ba2f16c/m_document/31954/13693/file_download/b90ee9b0ea143f5620753a29905d62e0.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+        >ตารางแสดงคุณค่าทางโภชนาการของอาหารไทย (พ.ศ. 2561)</a>
+        สำนักโภชนาการ กรมอนามัย กระทรวงสาธารณสุข (<code>DOH_THAI_FCD_2018</code>) โดยค่าสารอาหารที่ระบุ <code>-</code> ในตารางจะแสดงว่าไม่ได้วิเคราะห์ (ไม่สร้างตัวเลขเทียม)
       </p>
       <p>
-        โหมด AI Vision ใช้โครงสร้าง JSON Schema ฝั่งเซิร์ฟเวอร์และบันทึกเฉพาะชื่อเมนูที่ผู้ใช้ยืนยันกับปริมาณ โดยไม่สร้างตัวเลขสารอาหารจำลอง • ดูแผนเชื่อมต่อฐานข้อมูล Thai FCD ที่ <code>data/THAI_FCD_INTEGRATION.md</code>
+        4 เมนูที่ไม่มีรายการปรุงสำเร็จในตาราง พ.ศ. 2561 (ต้มยำกุ้งน้ำใส, ปลานึ่งมะนาว, โจ๊กหมูใส่ไข่, ไก่ย่าง) ระบุเป็น <code>ILLUSTRATIVE_FIXTURE_NOT_VALIDATED</code> เฉพาะโหมด Demo • โหมด AI Vision แสดงสารอาหารเฉพาะเมนูที่แมปรหัส DOH 2561 แล้วเท่านั้น ส่วนเมนูอื่นบันทึกแบบ <code>AI_CLASSIFICATION_ONLY_NO_UNVERIFIED_NUTRIENTS</code> • รายการฉลาก GDA ที่ผู้ใช้กรอกระบุ <code>USER_ENTERED_GDA_LABEL</code> • ดูรายละเอียดการเทียบตารางที่ <code>data/THAI_FCD_INTEGRATION.md</code>
       </p>
     </footer>
 

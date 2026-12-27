@@ -91,12 +91,13 @@ async function run() {
     await page.waitForSelector('#resultContent:not([hidden])');
     await page.waitForSelector('#allergenAlert:not([hidden])');
     assert.match(await page.textContent('#allergenAlert'), /ถั่วลิสง/);
-    assert.equal((await page.textContent('#kcalValue')).trim(), '165');
+    assert.equal((await page.textContent('#kcalValue')).trim(), '170');
+    assert.match(await page.textContent('#referenceCitationBox'), /11090/);
 
     await page.click('.quick-side-btn[data-side-id="sticky_rice"]');
     await page.click('.quick-side-btn[data-side-id="gai_yang"]');
     assert.equal((await page.textContent('#trayCount')).trim(), '3');
-    assert.equal((await page.textContent('#kcalValue')).trim(), '630');
+    assert.equal((await page.textContent('#kcalValue')).trim(), '655');
 
     // Feature 5a: Searchable dish picker
     await page.fill('#dishSearchInput', 'ปลานึ่ง');
@@ -108,7 +109,7 @@ async function run() {
     await page.fill('#mealNoteInput', 'ชุดส้มตำไก่ย่าง');
     await page.click('#saveMealBtn');
     await page.waitForSelector('#historyList li');
-    assert.match(await page.textContent('#dailyKcal'), /630/);
+    assert.match(await page.textContent('#dailyKcal'), /655/);
     assert.equal(await page.locator('#trendSvgWrap svg rect').count(), 7);
 
     // Feature 5b: Inline edit saved record
@@ -124,7 +125,7 @@ async function run() {
     await page.fill('#gdaKcalInput', '150'); // User edits label -> USER_ENTERED_GDA_LABEL
     await page.click('#saveGdaBtn');
     await page.waitForSelector('#gdaSaveFeedback:not([hidden])');
-    assert.match(await page.textContent('#dailyKcal'), /780/);
+    assert.match(await page.textContent('#dailyKcal'), /805/);
 
     // 3-Arm Controlled Study Verification (A: 0 Q | B: Adaptive | C: Fixed 5 Q)
     await page.click('#tabPhotoBtn');
@@ -203,6 +204,8 @@ async function run() {
     const dlPath = await download.path();
     const csvText = await fs.readFile(dlPath, 'utf8');
     assert.ok(csvText.startsWith('\uFEFF'), 'Exported CSV must include UTF-8 BOM');
+    assert.match(csvText, /doh_food_ids/);
+    assert.match(csvText, /DOH_THAI_FCD_2018/);
     assert.match(csvText, /AI_CLASSIFICATION_ONLY_NO_UNVERIFIED_NUTRIENTS/);
     assert.match(csvText, /USER_ENTERED_GDA_LABEL/);
     assert.match(csvText, /ILLUSTRATIVE_FIXTURE_NOT_VALIDATED/);

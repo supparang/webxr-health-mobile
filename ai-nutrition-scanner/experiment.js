@@ -414,10 +414,14 @@ export function selectClarificationQuestions(arm, scanResult = {}) {
 
 /**
  * Deterministic, auditable adjustment rules translating user clarification answers
- * into nutrient deltas (Demo mode only; returns null for AI mode!).
+ * into nutrient deltas. Preserves `null` for fields not analyzed in DOH 2018 tables,
+ * and refuses to fabricate nutrients for unverified AI mode records.
  */
 export function applyClarificationAdjustments(baseNutrients, answers = {}, mode = 'demo') {
-  if (mode === 'ai' || !baseNutrients) {
+  if (!baseNutrients) {
+    return { adjustedNutrients: null, adjustmentLog: [] };
+  }
+  if (mode === 'ai' && baseNutrients.provenance !== PROVENANCE.DOH_THAI_FCD_2018) {
     return { adjustedNutrients: null, adjustmentLog: [] };
   }
 
@@ -425,9 +429,15 @@ export function applyClarificationAdjustments(baseNutrients, answers = {}, mode 
   let proteinG = baseNutrients.proteinG || 0;
   let carbsG = baseNutrients.carbsG || 0;
   let fatG = baseNutrients.fatG || 0;
-  let sodiumMg = baseNutrients.sodiumMg || 0;
-  let sugarG = baseNutrients.sugarG || 0;
-  const fiberG = baseNutrients.fiberG || 0;
+  let sodiumMg = baseNutrients.sodiumMg === null || baseNutrients.sodiumMg === undefined
+    ? null
+    : baseNutrients.sodiumMg;
+  let sugarG = baseNutrients.sugarG === null || baseNutrients.sugarG === undefined
+    ? null
+    : baseNutrients.sugarG;
+  const fiberG = baseNutrients.fiberG === null || baseNutrients.fiberG === undefined
+    ? null
+    : baseNutrients.fiberG;
   const adjustmentLog = [];
 
   if (answers.q_oil_level === 'low_oil') {
@@ -445,7 +455,7 @@ export function applyClarificationAdjustments(baseNutrients, answers = {}, mode 
     adjustmentLog.push('มันมาก (+6 ก. ไขมัน, +54 kcal)');
   }
 
-  if (answers.q_sweetness && answers.q_sweetness !== 'normal' && sugarG > 0) {
+  if (answers.q_sweetness && answers.q_sweetness !== 'normal' && sugarG !== null && sugarG > 0) {
     const factor =
       answers.q_sweetness === 'sweet_50'
         ? 0.5
@@ -459,14 +469,16 @@ export function applyClarificationAdjustments(baseNutrients, answers = {}, mode 
     adjustmentLog.push(`ปรับความหวาน (-${removedSugar} ก. น้ำตาล)`);
   }
 
-  if (answers.q_broth === 'broth_half') {
-    const nextSodium = Math.round(sodiumMg * 0.72);
-    adjustmentLog.push(`ซดน้ำครึ่งถ้วย (-${sodiumMg - nextSodium} มก. โซเดียม)`);
-    sodiumMg = nextSodium;
-  } else if (answers.q_broth === 'broth_none') {
-    const nextSodium = Math.round(sodiumMg * 0.52);
-    adjustmentLog.push(`ไม่ซดน้ำซุป (-${sodiumMg - nextSodium} มก. โซเดียม)`);
-    sodiumMg = nextSodium;
+  if (sodiumMg !== null) {
+    if (answers.q_broth === 'broth_half') {
+      const nextSodium = Math.round(sodiumMg * 0.72);
+      adjustmentLog.push(`ซดน้ำครึ่งถ้วย (-${sodiumMg - nextSodium} มก. โซเดียม)`);
+      sodiumMg = nextSodium;
+    } else if (answers.q_broth === 'broth_none') {
+      const nextSodium = Math.round(sodiumMg * 0.52);
+      adjustmentLog.push(`ไม่ซดน้ำซุป (-${sodiumMg - nextSodium} มก. โซเดียม)`);
+      sodiumMg = nextSodium;
+    }
   }
 
   if (answers.q_egg_style === 'boiled') {
@@ -488,20 +500,22 @@ export function applyClarificationAdjustments(baseNutrients, answers = {}, mode 
     adjustmentLog.push('ลอกหนัง/ไม่ติดมัน (-8 ก. ไขมัน, -72 kcal)');
   }
 
-  if (answers.q_sauce === 'less_sauce') {
-    const nextSodium = Math.round(sodiumMg * 0.78);
-    adjustmentLog.push(`จิ้มน้อย/ไม่ปรุงเพิ่ม (-${sodiumMg - nextSodium} มก. โซเดียม)`);
-    sodiumMg = nextSodium;
-  } else if (answers.q_sauce === 'extra_sauce') {
-    const nextSodium = Math.round(sodiumMg * 1.22);
-    adjustmentLog.push(`เติมเครื่องปรุงเพิ่ม (+${nextSodium - sodiumMg} มก. โซเดียม)`);
-    sodiumMg = nextSodium;
+  if (sodiumMg !== null) {
+    if (answers.q_sauce === 'less_sauce') {
+      const nextSodium = Math.round(sodiumMg * 0.78);
+      adjustmentLog.push(`จิ้มน้อย/ไม่ปรุงเพิ่ม (-${sodiumMg - nextSodium} มก. โซเดียม)`);
+      sodiumMg = nextSodium;
+    } else if (answers.q_sauce === 'extra_sauce') {
+      const nextSodium = Math.round(sodiumMg * 1.22);
+      adjustmentLog.push(`เติมเครื่องปรุงเพิ่ม (+${nextSodium - sodiumMg} มก. โซเดียม)`);
+      sodiumMg = nextSodium;
+    }
   }
 
   proteinG = Math.round(proteinG * 10) / 10;
   carbsG = Math.round(carbsG * 10) / 10;
   fatG = Math.round(fatG * 10) / 10;
-  sugarG = Math.round(sugarG * 10) / 10;
+  sugarG = sugarG === null ? null : Math.round(sugarG * 10) / 10;
   kcal = Math.round(kcal);
 
   const macroCal = proteinG * 4 + carbsG * 4 + fatG * 9;
@@ -583,6 +597,7 @@ export function researchTrialsToCsv(records = []) {
     'benchmark_stratum',
     'mode',
     'provenance',
+    'doh_food_ids',
     'scan_outcome',
     'initial_food_id',
     'initial_confidence',
@@ -602,18 +617,18 @@ export function researchTrialsToCsv(records = []) {
     'tap_count',
     'perceived_ease_1_5',
     'perceived_confidence_1_5',
-    'initial_kcal_illustrative',
-    'final_kcal_illustrative',
-    'gt_kcal_illustrative',
+    'initial_kcal',
+    'final_kcal',
+    'gt_kcal',
     'abs_err_kcal',
-    'initial_sodium_mg_illustrative',
-    'final_sodium_mg_illustrative',
+    'initial_sodium_mg',
+    'final_sodium_mg',
     'abs_err_sodium_mg',
-    'initial_sugar_g_illustrative',
-    'final_sugar_g_illustrative',
+    'initial_sugar_g',
+    'final_sugar_g',
     'abs_err_sugar_g',
-    'initial_fat_g_illustrative',
-    'final_fat_g_illustrative',
+    'initial_fat_g',
+    'final_fat_g',
     'note',
   ];
 
@@ -622,10 +637,14 @@ export function researchTrialsToCsv(records = []) {
   for (const rec of records) {
     const exp = rec.experiment || {};
     const bmEval = exp.benchmarkEval || null;
-    // Enforce scientific safety invariant: AI mode NEVER exports numeric nutrient fixtures or nutrient errors
-    const allowNutrients = rec.mode !== 'ai' && rec.nutrients;
+    // Enforce scientific safety invariant:
+    // Classification-only AI records NEVER export numeric nutrient figures or nutrient errors.
+    // Verified DOH 2018 records export DOH values (leaving unanalyzed '-' fields blank).
+    const allowNutrients =
+      Boolean(rec.nutrients) && rec.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY;
     const initN = allowNutrients ? exp.initialNutrients || rec.nutrients : null;
     const finalN = allowNutrients ? rec.nutrients : null;
+    const foodIdsCell = Array.isArray(rec.dohFoodIds) ? rec.dohFoodIds.join('|') : '';
 
     const cells = [
       rec.id,
@@ -637,6 +656,7 @@ export function researchTrialsToCsv(records = []) {
       bmEval?.stratum || '',
       rec.mode,
       rec.provenance,
+      foodIdsCell,
       rec.scanOutcome || '',
       exp.initialFoodId || rec.foodId,
       rec.confidence ?? '',
@@ -656,18 +676,18 @@ export function researchTrialsToCsv(records = []) {
       exp.tapCount ?? '',
       exp.perceivedEase ?? '',
       exp.perceivedConfidence ?? '',
-      initN ? initN.kcal : '',
-      finalN ? finalN.kcal : '',
+      initN && initN.kcal !== null && initN.kcal !== undefined ? initN.kcal : '',
+      finalN && finalN.kcal !== null && finalN.kcal !== undefined ? finalN.kcal : '',
       allowNutrients && bmEval?.gtKcal != null ? bmEval.gtKcal : '',
       allowNutrients && bmEval?.absErrKcal != null ? bmEval.absErrKcal : '',
-      initN ? initN.sodiumMg : '',
-      finalN ? finalN.sodiumMg : '',
+      initN && initN.sodiumMg !== null && initN.sodiumMg !== undefined ? initN.sodiumMg : '',
+      finalN && finalN.sodiumMg !== null && finalN.sodiumMg !== undefined ? finalN.sodiumMg : '',
       allowNutrients && bmEval?.absErrSodiumMg != null ? bmEval.absErrSodiumMg : '',
-      initN ? initN.sugarG : '',
-      finalN ? finalN.sugarG : '',
+      initN && initN.sugarG !== null && initN.sugarG !== undefined ? initN.sugarG : '',
+      finalN && finalN.sugarG !== null && finalN.sugarG !== undefined ? finalN.sugarG : '',
       allowNutrients && bmEval?.absErrSugarG != null ? bmEval.absErrSugarG : '',
-      initN ? initN.fatG : '',
-      finalN ? finalN.fatG : '',
+      initN && initN.fatG !== null && initN.fatG !== undefined ? initN.fatG : '',
+      finalN && finalN.fatG !== null && finalN.fatG !== undefined ? finalN.fatG : '',
       rec.note || '',
     ];
     rows.push(cells.map(escapeCsvCell).join(','));
