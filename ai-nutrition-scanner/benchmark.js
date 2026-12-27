@@ -1,7 +1,7 @@
-import { getDishById, scaleNutrition } from './nutrition.js';
+import { PROVENANCE, getDishById, scaleNutrition } from './nutrition.js';
 import { applyClarificationAdjustments } from './experiment.js';
 
-export const BENCHMARK_PROVENANCE = 'ILLUSTRATIVE_BENCHMARK_GROUND_TRUTH';
+export const BENCHMARK_PROVENANCE = 'DOH_2018_AND_ILLUSTRATIVE_BENCHMARK_GROUND_TRUTH';
 
 export const BENCHMARK_STRATA = Object.freeze({
   hidden_factor: Object.freeze({
@@ -231,8 +231,13 @@ export function evaluateTrialAgainstBenchmark(record) {
   const gt = bm.groundTruth;
   const dishExactMatch = record.foodId === gt.foodId;
 
-  // Enforce AI mode safety: AI mode NEVER computes/exports nutrient errors from mock fixtures
-  if (record.mode === 'ai' || !record.nutrients || !gt.nutrients) {
+  // Enforce AI mode safety: unverified classification-only AI records NEVER compute nutrient errors
+  const hasAllowedNutrients =
+    Boolean(record.nutrients) &&
+    record.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY &&
+    Boolean(gt.nutrients);
+
+  if (!hasAllowedNutrients) {
     return {
       benchmarkId: bm.id,
       stratum: bm.stratum,
@@ -247,6 +252,22 @@ export function evaluateTrialAgainstBenchmark(record) {
     };
   }
 
+  const absErrSodiumMg =
+    record.nutrients.sodiumMg !== null &&
+    record.nutrients.sodiumMg !== undefined &&
+    gt.nutrients.sodiumMg !== null &&
+    gt.nutrients.sodiumMg !== undefined
+      ? Math.abs(Math.round(record.nutrients.sodiumMg - gt.nutrients.sodiumMg))
+      : null;
+
+  const absErrSugarG =
+    record.nutrients.sugarG !== null &&
+    record.nutrients.sugarG !== undefined &&
+    gt.nutrients.sugarG !== null &&
+    gt.nutrients.sugarG !== undefined
+      ? Math.round(Math.abs(record.nutrients.sugarG - gt.nutrients.sugarG) * 10) / 10
+      : null;
+
   return {
     benchmarkId: bm.id,
     stratum: bm.stratum,
@@ -256,9 +277,8 @@ export function evaluateTrialAgainstBenchmark(record) {
     gtSodiumMg: gt.nutrients.sodiumMg,
     gtSugarG: gt.nutrients.sugarG,
     absErrKcal: Math.abs(Math.round((record.nutrients.kcal || 0) - gt.nutrients.kcal)),
-    absErrSodiumMg: Math.abs(Math.round((record.nutrients.sodiumMg || 0) - gt.nutrients.sodiumMg)),
-    absErrSugarG:
-      Math.round(Math.abs((record.nutrients.sugarG || 0) - gt.nutrients.sugarG) * 10) / 10,
+    absErrSodiumMg,
+    absErrSugarG,
   };
 }
 

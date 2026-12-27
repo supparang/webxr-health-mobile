@@ -91,9 +91,9 @@ test('Benchmark MAE & Top-1 Accuracy evaluator proves Arm B reduces error vs Arm
   armBRec2.experiment.benchmarkEval = evaluateTrialAgainstBenchmark(armBRec2);
   assert.equal(armBRec2.experiment.benchmarkEval.absErrSodiumMg, 0);
 
-  // AI mode record on BM01: evaluates dishExactMatch ONLY, leaves nutrient errors null & blank in CSV
-  const aiRec = buildMealRecord({ mode: 'ai', foodId: 'pad_krapow_gai', portionMultiplier: 1 });
-  aiRec.experiment = { arm: 'B', benchmarkId: 'BM01', questionsShownCount: 2 };
+  // AI mode record on unmapped dish (BM02 tom_yum_kung): evaluates dishExactMatch ONLY, leaves nutrient errors null & blank in CSV
+  const aiRec = buildMealRecord({ mode: 'ai', foodId: 'tom_yum_kung', portionMultiplier: 1 });
+  aiRec.experiment = { arm: 'B', benchmarkId: 'BM02', questionsShownCount: 2 };
   aiRec.experiment.benchmarkEval = evaluateTrialAgainstBenchmark(aiRec);
   assert.equal(aiRec.experiment.benchmarkEval.dishExactMatch, true);
   assert.equal(aiRec.experiment.benchmarkEval.absErrKcal, null);

@@ -78,7 +78,7 @@ test('Arm C (Fixed Questionnaire) always returns the fixed 5 standardized questi
   );
 });
 
-test('applyClarificationAdjustments updates Demo nutrients transparently and NEVER fabricates nutrients in AI mode', () => {
+test('applyClarificationAdjustments updates Demo & verified DOH 2018 nutrients transparently and NEVER fabricates unverified AI nutrients', () => {
   const krapow = scaleNutrition(getDishById('pad_krapow_gai'), 1);
   const { adjustedNutrients, adjustmentLog } = applyClarificationAdjustments(
     krapow,
@@ -87,17 +87,21 @@ test('applyClarificationAdjustments updates Demo nutrients transparently and NEV
   );
   assert.equal(adjustedNutrients.kcal, krapow.kcal - 54 - 63);
   assert.equal(adjustedNutrients.fatG, krapow.fatG - 6 - 7);
+  assert.equal(adjustedNutrients.sugarG, null, 'Unanalyzed DOH sugar remains null');
   assert.equal(adjustmentLog.length, 2);
 
-  // Tom Yum broth not consumed -> lowers sodium
+  // Verified DOH 2018 dish in AI mode adjusts transparently
+  const aiDohRes = applyClarificationAdjustments(krapow, { q_oil_level: 'low_oil' }, 'ai');
+  assert.equal(aiDohRes.adjustedNutrients.kcal, krapow.kcal - 54);
+
+  // Tom Yum broth not consumed -> lowers sodium in Demo mode, but NEVER fabricates in AI mode (unmapped in DOH 2018)
   const tomyum = scaleNutrition(getDishById('tom_yum_kung'), 1);
   const brothRes = applyClarificationAdjustments(tomyum, { q_broth: 'broth_none' }, 'demo');
   assert.ok(brothRes.adjustedNutrients.sodiumMg < tomyum.sodiumMg);
 
-  // AI mode invariant
-  const aiRes = applyClarificationAdjustments(krapow, { q_oil_level: 'low_oil' }, 'ai');
-  assert.equal(aiRes.adjustedNutrients, null);
-  assert.deepEqual(aiRes.adjustmentLog, []);
+  const aiUnverifiedRes = applyClarificationAdjustments(tomyum, { q_broth: 'broth_none' }, 'ai');
+  assert.equal(aiUnverifiedRes.adjustedNutrients, null);
+  assert.deepEqual(aiUnverifiedRes.adjustmentLog, []);
 });
 
 test('parseExperimentParams, summarizeExperimentByArm, and researchTrialsToCsv work cleanly', () => {

@@ -1308,6 +1308,43 @@ a:focus-visible {
   color: var(--status-danger);
 }
 
+.level-pill[data-level='unknown'] {
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.reference-citation-box {
+  border-radius: var(--radius-md);
+  background: var(--bg-soft-green);
+  border: 1px solid rgba(27, 94, 63, 0.2);
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  display: grid;
+  gap: 4px;
+  line-height: 1.45;
+}
+
+.reference-citation-box[data-source='illustrative'] {
+  background: var(--bg-soft-amber);
+  border-color: rgba(180, 83, 9, 0.22);
+}
+
+.reference-citation-box strong {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.reference-citation-box[data-source='illustrative'] strong {
+  color: var(--status-warn);
+}
+
+.reference-citation-box a {
+  color: var(--brand-primary);
+  text-decoration: underline;
+  word-break: break-word;
+}
+
 .group-pills {
   display: flex;
   flex-wrap: wrap;

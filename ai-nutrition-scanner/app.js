@@ -2,6 +2,7 @@ import {
   AGE_GOAL_PROFILES,
   ALLERGEN_LABELS,
   DISH_CATEGORIES,
+  DOH_FCD_2018_SOURCE,
   FOOD_GROUP_LABELS,
   MEAL_TYPES,
   PACKAGED_BARCODE_CATALOG,
@@ -15,6 +16,7 @@ import {
   evaluateGdaLabel,
   getDishById,
   getLocalDateKey,
+  isDishReferenceVerified,
   lookupBarcodeFixture,
   recordsToCsv,
   resolveGoalProfile,
@@ -63,6 +65,7 @@ const LEVEL_LABELS = Object.freeze({
   low: 'อยู่ในเกณฑ์ดี',
   moderate: 'ปานกลาง',
   high: 'ค่อนข้างสูง',
+  unknown: 'ไม่ได้วิเคราะห์ (-)',
 });
 
 const TREND_METRICS = Object.freeze({
@@ -278,6 +281,8 @@ const els = {
 
   nutritionBlock: document.getElementById('nutritionBlock'),
   kcalValue: document.getElementById('kcalValue'),
+  kcalSubLabel: document.getElementById('kcalSubLabel'),
+  referenceCitationBox: document.getElementById('referenceCitationBox'),
   barProtein: document.getElementById('barProtein'),
   barCarbs: document.getElementById('barCarbs'),
   barFat: document.getElementById('barFat'),
@@ -289,6 +294,7 @@ const els = {
   sugarVal: document.getElementById('sugarVal'),
   sugarLevel: document.getElementById('sugarLevel'),
   fiberVal: document.getElementById('fiberVal'),
+  fiberLevel: document.getElementById('fiberLevel'),
   foodGroupsRow: document.getElementById('foodGroupsRow'),
   tipsList: document.getElementById('tipsList'),
   swapLine: document.getElementById('swapLine'),
@@ -615,7 +621,8 @@ function renderSampleCards() {
 
     const kcal = document.createElement('span');
     kcal.className = 'sample-kcal';
-    kcal.textContent = `~${dish.illustrativeNutrients.kcal} kcal (สาธิต)`;
+    const srcTag = isDishReferenceVerified(dish) ? 'DOH 2561' : 'สาธิต';
+    kcal.textContent = `~${dish.illustrativeNutrients.kcal} kcal (${srcTag})`;
 
     meta.append(name, kcal);
     btn.append(img, meta);
@@ -1559,9 +1566,15 @@ function renderTrayList(activeMode) {
 
     const subSpan = document.createElement('span');
     subSpan.className = 'tray-item-sub';
-    if (dish && activeMode !== 'ai') {
+    const canShowItemKcal =
+      Boolean(dish) && (activeMode !== 'ai' || isDishReferenceVerified(dish));
+    if (canShowItemKcal) {
       const kcal = Math.round(dish.illustrativeNutrients.kcal * item.portionMultiplier);
-      subSpan.textContent = `${index === 0 ? 'เมนูหลัก' : 'เมนูร่วม'} • ${dish.servingLabel} × ${item.portionMultiplier} (~${formatNumber(kcal)} kcal)`;
+      const refTag =
+        dish.reference?.dohFoodIds?.length > 0
+          ? ` • DOH #${dish.reference.dohFoodIds.join('+')}`
+          : '';
+      subSpan.textContent = `${index === 0 ? 'เมนูหลัก' : 'เมนูร่วม'} • ${dish.servingLabel} × ${item.portionMultiplier} (~${formatNumber(kcal)} kcal${refTag})`;
     } else {
       subSpan.textContent = `${index === 0 ? 'เมนูหลัก' : 'เมนูร่วม'} • สัดส่วน ${item.portionMultiplier}×`;
     }
@@ -1605,6 +1618,45 @@ function renderTrayList(activeMode) {
   });
 }
 
+function renderReferenceCitation(combo) {
+  if (!els.referenceCitationBox) return;
+  els.referenceCitationBox.innerHTML = '';
+
+  const isDoh = combo.provenance === PROVENANCE.DOH_THAI_FCD_2018;
+  els.referenceCitationBox.hidden = false;
+  els.referenceCitationBox.dataset.source = isDoh ? 'doh2018' : 'illustrative';
+
+  const heading = document.createElement('strong');
+  if (isDoh && combo.dohFoodIds?.length > 0) {
+    heading.textContent = `แหล่งอ้างอิง: ${DOH_FCD_2018_SOURCE.titleTh} • Food ID: ${combo.dohFoodIds.join(', ')}`;
+  } else if (isDoh) {
+    heading.textContent = 'แหล่งอ้างอิง: น้ำดื่มมาตรฐาน (0 kcal)';
+  } else if (combo.dohFoodIds?.length > 0) {
+    heading.textContent = `ชุดมื้อผสม: DOH 2561 (Food ID: ${combo.dohFoodIds.join(', ')}) + ค่าตัวอย่างสาธิต (${combo.unverifiedDishNames.join(', ')})`;
+  } else {
+    heading.textContent = 'ค่าประมาณสาธิต (ยังไม่พบเมนูปรุงสำเร็จนี้ในตารางกรมอนามัย พ.ศ. 2561)';
+  }
+  els.referenceCitationBox.appendChild(heading);
+
+  if (Array.isArray(combo.referenceNotes) && combo.referenceNotes.length > 0) {
+    const detail = document.createElement('span');
+    detail.textContent = combo.referenceNotes.join(' | ');
+    els.referenceCitationBox.appendChild(detail);
+  }
+
+  if (combo.dohFoodIds?.length > 0) {
+    const linkLine = document.createElement('span');
+    linkLine.append(document.createTextNode(`${DOH_FCD_2018_SOURCE.organizationTh} • `));
+    const link = document.createElement('a');
+    link.href = DOH_FCD_2018_SOURCE.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'เปิดเอกสาร PDF อ้างอิง (พ.ศ. 2561)';
+    linkLine.appendChild(link);
+    els.referenceCitationBox.appendChild(linkLine);
+  }
+}
+
 function renderResultPanel() {
   if (!state.scanResult || state.trayItems.length === 0) {
     els.resultPlaceholder.hidden = false;
@@ -1637,13 +1689,6 @@ function renderResultPanel() {
 
   // In Arm A (Photo-Only baseline), keep flow strictly photo-only (hide manual edit/tray unless unknown)
   els.manualEditControls.hidden = state.arm === 'A' && Boolean(primaryDish);
-
-  els.provenanceBadge.hidden = false;
-  els.provenanceBadge.dataset.mode = activeMode;
-  els.provenanceBadge.textContent =
-    activeMode === 'ai'
-      ? `ระบบ ${state.arm} • AI Classification-Only`
-      : `ระบบ ${state.arm} • ค่าตัวอย่างสาธิต`;
 
   const matchedAllergens = detectTrayAllergens(state.trayItems, goal);
   if (matchedAllergens.length > 0) {
@@ -1686,8 +1731,20 @@ function renderResultPanel() {
 
   renderTrayList(activeMode);
 
-  // SAFETY POLICY: AI mode NEVER displays mock/illustrative nutrition fixtures
-  if (activeMode === 'ai') {
+  // SAFETY POLICY:
+  // - AI mode ONLY displays nutrition figures when EVERY dish in the tray is mapped to
+  //   verified DOH Thai FCD 2018 records (verifiedOnly: true).
+  // - Unmapped or Open-Vocabulary dishes NEVER show mock nutrition figures.
+  const baseCombo =
+    activeMode === 'ai'
+      ? scaleComboNutrition(state.trayItems, goal, { verifiedOnly: true })
+      : scaleComboNutrition(state.trayItems, goal);
+
+  els.provenanceBadge.hidden = false;
+  els.provenanceBadge.dataset.mode = activeMode;
+
+  if (activeMode === 'ai' && !baseCombo) {
+    els.provenanceBadge.textContent = `ระบบ ${state.arm} • AI Classification-Only`;
     renderClarificationPanel([], 0, 0);
     els.nutritionBlock.hidden = true;
     els.aiSafetyBox.hidden = false;
@@ -1696,12 +1753,20 @@ function renderResultPanel() {
 
   els.aiSafetyBox.hidden = true;
 
-  const baseCombo = scaleComboNutrition(state.trayItems, goal);
   if (!baseCombo) {
+    els.provenanceBadge.textContent = `ระบบ ${state.arm} • ไม่ระบุเมนู`;
     renderClarificationPanel([], 0, 0);
     els.nutritionBlock.hidden = true;
     return;
   }
+
+  const isDohVerified = baseCombo.provenance === PROVENANCE.DOH_THAI_FCD_2018;
+  els.provenanceBadge.textContent =
+    activeMode === 'ai'
+      ? `ระบบ ${state.arm} • AI + อ้างอิง DOH 2561`
+      : isDohVerified
+        ? `ระบบ ${state.arm} • อ้างอิง DOH 2561`
+        : `ระบบ ${state.arm} • ค่าตัวอย่างสาธิต`;
 
   const { adjustedNutrients, adjustmentLog } =
     state.arm === 'A'
@@ -1714,6 +1779,13 @@ function renderResultPanel() {
   els.nutritionBlock.hidden = false;
 
   els.kcalValue.textContent = formatNumber(combo.kcal);
+  if (els.kcalSubLabel) {
+    els.kcalSubLabel.textContent = isDohVerified
+      ? 'รวมทั้งถาด • อ้างอิงตารางกรมอนามัย พ.ศ. 2561'
+      : 'รวมทั้งถาด • ค่าตัวอย่างสาธิต (Demo)';
+  }
+  renderReferenceCitation(baseCombo);
+
   els.barProtein.style.width = `${combo.macroShares.proteinPct}%`;
   els.barCarbs.style.width = `${combo.macroShares.carbsPct}%`;
   els.barFat.style.width = `${combo.macroShares.fatPct}%`;
@@ -1722,15 +1794,41 @@ function renderResultPanel() {
   els.carbsVal.textContent = `${combo.carbsG} ก.`;
   els.fatVal.textContent = `${combo.fatG} ก.`;
 
-  els.sodiumVal.textContent = `${formatNumber(combo.sodiumMg)} มก.`;
-  els.sodiumLevel.dataset.level = combo.levels.sodium;
-  els.sodiumLevel.textContent = LEVEL_LABELS[combo.levels.sodium];
+  const incomplete = new Set(baseCombo.incompleteFields || []);
 
-  els.sugarVal.textContent = `${combo.sugarG} ก.`;
-  els.sugarLevel.dataset.level = combo.levels.sugar;
-  els.sugarLevel.textContent = LEVEL_LABELS[combo.levels.sugar];
+  if (combo.sodiumMg === null || combo.sodiumMg === undefined) {
+    els.sodiumVal.textContent = '–';
+    els.sodiumLevel.dataset.level = 'unknown';
+    els.sodiumLevel.textContent = LEVEL_LABELS.unknown;
+  } else {
+    els.sodiumVal.textContent = `${formatNumber(combo.sodiumMg)}${incomplete.has('sodiumMg') ? '+' : ''} มก.`;
+    els.sodiumLevel.dataset.level = combo.levels.sodium;
+    els.sodiumLevel.textContent = LEVEL_LABELS[combo.levels.sodium] || LEVEL_LABELS.low;
+  }
 
-  els.fiberVal.textContent = `${combo.fiberG} ก.`;
+  if (combo.sugarG === null || combo.sugarG === undefined) {
+    els.sugarVal.textContent = '–';
+    els.sugarLevel.dataset.level = 'unknown';
+    els.sugarLevel.textContent = LEVEL_LABELS.unknown;
+  } else {
+    els.sugarVal.textContent = `${combo.sugarG}${incomplete.has('sugarG') ? '+' : ''} ก.`;
+    els.sugarLevel.dataset.level = combo.levels.sugar;
+    els.sugarLevel.textContent = LEVEL_LABELS[combo.levels.sugar] || LEVEL_LABELS.low;
+  }
+
+  if (combo.fiberG === null || combo.fiberG === undefined) {
+    els.fiberVal.textContent = '–';
+    if (els.fiberLevel) {
+      els.fiberLevel.dataset.level = 'unknown';
+      els.fiberLevel.textContent = LEVEL_LABELS.unknown;
+    }
+  } else {
+    els.fiberVal.textContent = `${combo.fiberG}${incomplete.has('fiberG') ? '+' : ''} ก.`;
+    if (els.fiberLevel) {
+      els.fiberLevel.dataset.level = 'low';
+      els.fiberLevel.textContent = 'ใยอาหาร';
+    }
+  }
 
   els.foodGroupsRow.innerHTML = '';
   for (const g of baseCombo.foodGroups) {
@@ -1774,9 +1872,10 @@ function saveCurrentMeal() {
     confidence: state.scanResult.confidence,
   });
 
-  // Apply deterministic clarification adjustments for Demo mode only (never AI mode!)
+  // Apply deterministic clarification adjustments for Demo & verified DOH 2018 AI records
+  // (never fabricates nutrients for unverified AI_CLASSIFICATION_ONLY records)
   let initialNutrients = null;
-  if (record.mode !== 'ai' && record.nutrients) {
+  if (record.nutrients && record.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY) {
     initialNutrients = { ...record.nutrients };
     if (state.arm !== 'A') {
       const { adjustedNutrients } = applyClarificationAdjustments(
@@ -1861,7 +1960,10 @@ function renderDailySummary() {
   els.dailySodiumSub.textContent = `ไม่ควรเกิน ${formatNumber(goal.sodiumMg)} มก./วัน`;
 
   els.dailyCount.textContent = `${summary.totalCount} มื้อ`;
-  els.dailyModeBreakdown.textContent = `Demo ${summary.demoEstimatedCount} • GDA ${summary.gdaLabelCount} • AI ${summary.aiClassificationOnlyCount}`;
+  const aiParts = [];
+  if (summary.aiVerifiedCount > 0) aiParts.push(`AI(DOH) ${summary.aiVerifiedCount}`);
+  aiParts.push(`AI-Only ${summary.aiClassificationOnlyCount}`);
+  els.dailyModeBreakdown.textContent = `Demo ${summary.demoEstimatedCount} • GDA ${summary.gdaLabelCount} • ${aiParts.join(' • ')}`;
 }
 
 function renderSevenDayChart() {
@@ -2066,14 +2168,18 @@ function renderHistoryList() {
     const modeTag = document.createElement('span');
     if (rec.mode === 'ai') {
       modeTag.className = 'tag tag-ai';
-      modeTag.textContent = 'AI จำแนกเมนูเท่านั้น';
+      modeTag.textContent =
+        rec.provenance === PROVENANCE.DOH_THAI_FCD_2018
+          ? 'AI • DOH 2561'
+          : 'AI จำแนกเมนูเท่านั้น';
     } else if (rec.mode === 'gda') {
       modeTag.className = 'tag tag-gda';
       modeTag.textContent =
         rec.provenance === PROVENANCE.USER_GDA_LABEL ? 'ฉลาก GDA' : 'GDA ตัวอย่าง';
     } else {
       modeTag.className = 'tag';
-      modeTag.textContent = 'Demo สาธิต';
+      modeTag.textContent =
+        rec.provenance === PROVENANCE.DOH_THAI_FCD_2018 ? 'DOH 2561' : 'Demo สาธิต';
     }
 
     titleRow.append(dishEl, mealTag, modeTag);
@@ -2088,8 +2194,12 @@ function renderHistoryList() {
     const meta = document.createElement('span');
     meta.className = 'history-meta';
     const gramsStr = rec.estimatedGrams ? ` (~${formatNumber(rec.estimatedGrams)} ก.)` : '';
+    const refIdsStr =
+      Array.isArray(rec.dohFoodIds) && rec.dohFoodIds.length > 0
+        ? ` • DOH #${rec.dohFoodIds.join(',')}`
+        : '';
     const noteStr = rec.note ? ` • ${rec.note}` : '';
-    meta.textContent = `ปริมาณ ${rec.portionMultiplier}×${gramsStr} • ${formatTimeTh(rec.timestamp)}${noteStr}`;
+    meta.textContent = `ปริมาณ ${rec.portionMultiplier}×${gramsStr}${refIdsStr} • ${formatTimeTh(rec.timestamp)}${noteStr}`;
 
     main.append(titleRow, meta);
 
@@ -2098,7 +2208,7 @@ function renderHistoryList() {
 
     const kcalEl = document.createElement('span');
     kcalEl.className = 'history-kcal';
-    if (rec.mode !== 'ai' && rec.nutrients) {
+    if (rec.nutrients && rec.provenance !== PROVENANCE.AI_CLASSIFICATION_ONLY) {
       kcalEl.textContent = `${formatNumber(rec.nutrients.kcal)} kcal`;
     } else {
       kcalEl.textContent = 'ไม่ระบุสารอาหาร';
